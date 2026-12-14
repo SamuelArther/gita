@@ -3,5 +3,5 @@
 # Needs CLOUDFLARE_API_TOKEN + CLOUDFLARE_ACCOUNT_ID in the environment.
 set -euo pipefail
 cd "$(dirname "$0")"
-mkdir -p public && cp ../index.html ../three.min.js ../orbit.js ../geo.js ../hwy.js ../bldg.js ../stores.js ../fra.js ../tts.js public/
+mkdir -p public && cp ../index.html ../three.min.js ../orbit.js ../geo.js ../hwy.js ../bldg.js ../stores.js ../fra.js ../geo_dob.js ../bldg_dob.js ../stores_dob.js ../fra_dob.js ../tts.js public/
 npx --yes wrangler deploy
