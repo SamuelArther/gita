@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dispatch Sim</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:13px/1.35 system-ui,Segoe UI,sans-serif;background:#0d1117;color:#d6dde6;display:grid;grid-template-columns:1fr 360px;grid-template-rows:auto 1fr;height:100vh;overflow:hidden}
+header{grid-column:1/3;display:flex;gap:10px;align-items:center;padding:8px 12px;background:#161b22;border-bottom:1px solid #2a313c;flex-wrap:wrap}
+header b{font-size:15px;letter-spacing:.5px}
+select,button,input{background:#21262d;color:#d6dde6;border:1px solid #363d48;border-radius:5px;padding:5px 8px;font:inherit}
+button{cursor:pointer}button:hover{background:#2d333b}
+button.on{background:#1f6feb;border-color:#1f6feb}
+#mapwrap{position:relative;overflow:hidden}
+canvas{display:block;width:100%;height:100%;cursor:crosshair}
+#hint{position:absolute;left:10px;bottom:10px;background:#000a;padding:6px 9px;border-radius:5px;font-size:12px}
+aside{display:flex;flex-direction:column;border-left:1px solid #2a313c;min-height:0}
+.sec{padding:8px 10px;border-bottom:1px solid #2a313c}
+.sec h3{margin:0 0 6px;font-size:11px;text-transform:uppercase;letter-spacing:1px;color:#8b949e}
+#units,#calls{overflow:auto}
+#units{max-height:24vh}#calls{flex:1;min-height:0}
+.u{display:flex;justify-content:space-between;padding:2px 0;font-family:Consolas,monospace;font-size:12px}
+.st{padding:0 5px;border-radius:3px;font-size:11px}
+.c{border:1px solid #2a313c;border-radius:6px;padding:6px 8px;margin-bottom:6px;cursor:pointer}
+.c.sel{border-color:#1f6feb}
+.c .t{display:flex;justify-content:space-between;font-weight:600}
+.p1{color:#ff6b6b}.p2{color:#ffb347}.p3{color:#7ee787}
+.c ol{margin:4px 0 0 18px;padding:0;font-size:12px;color:#adbac7}
+.c li.done{color:#57606a;text-decoration:line-through}
+.c li.now{color:#fff}
+#radio{height:22vh;overflow:auto;font-family:Consolas,monospace;font-size:12px;background:#010409}
+#radio div{padding:1px 0}
+.disp{color:#79c0ff}.unit{color:#e3b341}.sys{color:#6e7681}
+</style>
+</head>
+<body>
+<header>
+  <b>📻 DISPATCH SIM</b>
+  <select id="city"></select>
+  <select id="ctype"></select>
+  <button id="place">Place call</button>
+  <button id="rand">Random call</button>
+  <button id="auto" class="on">Auto calls: ON</button>
+  <button id="autod" class="on">Auto dispatch: ON</button>
+  <label>Speed <select id="spd"><option>1</option><option selected>2</option><option>4</option><option>8</option></select>x</label>
+  <button id="vol" class="on">🔊 Radio</button>
+  <span id="clock" style="margin-left:auto;font-family:Consolas,monospace"></span>
+</header>
+<div id="mapwrap"><canvas id="cv"></canvas><div id="hint">Click map to place selected call type. Click a call on the right to select it.</div></div>
+<aside>
+  <div class="sec"><h3>Units</h3><div id="units"></div></div>
+  <div class="sec" style="flex:1;display:flex;flex-direction:column;min-height:0"><h3>Active calls</h3><div id="calls"></div></div>
+  <div class="sec"><h3>Radio traffic</h3><div id="radio"></div></div>
+</aside>
+<script>
+// ---------- city presets: agency names, unit naming, code style ----------
+const CITIES={
+  atl:{name:"Atlanta, GA",agency:"Atlanta PD",disp:"Zone dispatch",prefix:n=>`${1000+n*10+3}`,codes:"ten",streets:["Peachtree","Ponce de Leon","Piedmont","Spring","Juniper","Boulevard","Memorial","DeKalb","North","Ralph McGill","Edgewood","Auburn","Courtland","West Peachtree"]},
+  la:{name:"Los Angeles, CA",agency:"LAPD",disp:"Communications",prefix:n=>`${1+(n%5)}-Adam-${10+n*3}`,codes:"lapd",streets:["Sunset","Hollywood","Vine","Highland","Wilshire","Olympic","Pico","Figueroa","La Brea","Fairfax","Melrose","Vermont","Western","Santa Monica"]},
+  nyc:{name:"New York, NY",agency:"NYPD",disp:"Central",prefix:n=>`${["Sector A","Sector B","Sector C","Sector D","Sector E","Sector F","Sector G","Sector H"][n%8]}`,codes:"nypd",streets:["Broadway","Lexington","Park","Madison","5th Ave","3rd Ave","Amsterdam","Columbus","W 42nd","W 34th","E 14th","Canal","Houston","Delancey"]},
+  chi:{name:"Chicago, IL",agency:"Chicago PD",disp:"Zone 4",prefix:n=>`${1810+n*2}`,codes:"ten",streets:["State","Michigan","Wabash","Clark","LaSalle","Wells","Lake","Randolph","Madison","Monroe","Adams","Jackson","Halsted","Division"]},
+  ldn:{name:"London, UK",agency:"Met Police",disp:"MetCC",prefix:n=>`CW-${11+n}`,codes:"uk",streets:["Strand","Oxford St","Regent St","Piccadilly","Whitehall","Fleet St","Holborn","Euston Rd","Baker St","Kingsway","Aldwych","Charing Cross Rd","Haymarket","Pall Mall"]},
+  rural:{name:"Rural county (Sheriff)",agency:"County Sheriff",disp:"County",prefix:n=>`Adam-${n+1}`,codes:"ten",streets:["Hwy 27","County Rd 12","Old Mill Rd","Farm Rd 9","Creek Rd","Church St","Main St","Depot Rd","Lake Rd","Ridge Rd","Pine Ln","Cedar Rd","Hwy 61","Quarry Rd"]},
+};
+// ---------- code books (approximate, real-world-ish) ----------
+const CODEBOOK={
+  ten:{avail:"10-8",enroute:"10-76",scene:"10-97",ack:"10-4",busy:"10-6",stop:"10-38",lights:"Code 3",nolights:"Code 1",clear:"10-98",plate:"10-28",wants:"10-29",tow:"10-52 tow"},
+  lapd:{avail:"clear",enroute:"roger, en route",scene:"Code 6",ack:"roger",busy:"Code 6",stop:"Code 6 traffic stop",lights:"Code 3",nolights:"Code 2",clear:"Code 4",plate:"run plate",wants:"wants and warrants",tow:"tow"},
+  nypd:{avail:"10-98, resuming patrol",enroute:"10-4, responding",scene:"10-84",ack:"10-4",busy:"10-84",stop:"10-84 car stop",lights:"lights and sirens",nolights:"non-emergency",clear:"10-90",plate:"run plate",wants:"wants check",tow:"tow"},
+  uk:{avail:"state 2, available",enroute:"received, en route",scene:"state 6, on scene",ack:"received",busy:"state 6",stop:"vehicle stop",lights:"on blues",nolights:"no blues",clear:"resuming",plate:"PNC check",wants:"PNC person check",tow:"recovery"},
+};
+// ---------- incident types: priority, units needed, procedure steps (sim-minutes) ----------
+const TYPES={
+  "Traffic stop":{p:3,units:1,ems:0,fire:0,steps:[["Initiate stop, give location + plate",2],["Approach, license/registration/insurance",4],["Run plate + license (wants check)",3],["Decide: warning or citation",4],["Release driver, clear",1]],selfInit:1},
+  "Car crash (no injuries)":{p:3,units:1,ems:0,fire:0,steps:[["Arrive, secure scene, flares/cones",3],["Exchange info, check licenses",6],["Take statements + photos",8],["Request tow if disabled",10],["Clear roadway, report #",2]]},
+  "Car crash (injuries)":{p:1,units:2,ems:1,fire:1,steps:[["Code 3 response, secure scene",2],["EMS + Fire on scene, patient care",8],["Traffic control / lane closure",10],["Driver statements, investigation",12],["Tow, clear roadway, report",6]]},
+  "Burglar alarm":{p:2,units:2,ems:0,fire:0,steps:[["Arrive, set perimeter",2],["Check doors/windows",5],["Contact keyholder",6],["All secure / false alarm",2]]},
+  "Shoplifter in custody":{p:3,units:1,ems:0,fire:0,steps:[["Meet store security",3],["Review video, get statement",10],["ID subject, wants check",4],["Cite & release or transport",8]]},
+  "Noise complaint":{p:3,units:1,ems:0,fire:0,steps:[["Arrive, confirm noise",3],["Make contact at door",4],["Warning given",2],["Clear",1]]},
+  "Suspicious vehicle":{p:2,units:1,ems:0,fire:0,steps:[["Locate vehicle, run plate",3],["Contact occupants",5],["Check IDs",4],["Clear, no further action",1]]},
+  "Possible DUI driver":{p:2,units:2,ems:0,fire:0,steps:[["BOLO, locate vehicle",4],["Traffic stop, observe driver",4],["Field sobriety tests",8],["Breath test / decision",6],["Arrest + tow or release",12]]},
+  "Disabled vehicle":{p:3,units:1,ems:0,fire:0,steps:[["Arrive, lights on behind it",2],["Check on driver",2],["Request tow / help push",10],["Clear roadway",2]]},
+  "Welfare check":{p:2,units:1,ems:0,fire:0,steps:[["Arrive, knock at door",3],["Make contact / check windows",5],["Person OK or call EMS",4],["Clear",1]]},
+  "Robbery (just occurred)":{p:1,units:3,ems:0,fire:0,steps:[["Code 3, set up perimeter",3],["Get suspect description, broadcast BOLO",3],["Area search with units",12],["Victim + witness statements",10],["Detectives notified, clear",4]]},
+  "Vehicle pursuit":{p:1,units:3,ems:0,fire:0,steps:[["Primary unit calls pursuit, speed/direction",2],["Supervisor monitors, decide continue",3],["Spike strips / PIT approved?",4],["Vehicle stops, felony stop",4],["Suspect in custody, clear",6]],selfInit:1},
+  "Structure fire (assist)":{p:1,units:2,ems:1,fire:2,steps:[["Traffic control for Fire",4],["Evacuate neighbors",6],["Hold scene for Fire",15],["Fire marshal on scene, clear",4]]},
+  "Lost child":{p:1,units:2,ems:0,fire:0,steps:[["Get description, last seen",3],["Broadcast BOLO",2],["Area search",10],["Child found, reunite",4]]},
+};
+const PN={1:"P1",2:"P2",3:"P3"};
+// ---------- state ----------
+let C,CB,W,H,cv=document.getElementById("cv"),ctx=cv.getContext("2d");
+let grid=12,units=[],calls=[],other=[],t=8*60*60,callN=100,sel=null,placeMode=false,radioOn=true,autoCalls=true,autoDisp=true;
+const rnd=a=>a[Math.floor(Math.random()*a.length)];
+function resize(){const r=cv.parentElement.getBoundingClientRect();cv.width=r.width*devicePixelRatio;cv.height=r.height*devicePixelRatio;W=cv.width;H=cv.height}
+addEventListener("resize",resize);
+const cellX=i=>W*(i+.5)/grid, cellY=j=>H*(j+.5)/grid;
+function addr(x,y){const s=C.streets;return `${(x+1)*100+Math.floor(Math.random()*80)} ${s[x%s.length]} & ${s[(y+7)%s.length]}`}
+// ---------- radio audio ----------
+let AC;
+function ac(){if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();return AC}
+function chirp(f=1200,d=.09){if(!radioOn)return;const a=ac(),o=a.createOscillator(),g=a.createGain();o.frequency.value=f;o.type="square";g.gain.value=.05;o.connect(g).connect(a.destination);o.start();o.stop(a.currentTime+d)}
+function staticBurst(d=.25){if(!radioOn)return;const a=ac(),n=a.sampleRate*d,b=a.createBuffer(1,n,a.sampleRate),c=b.getChannelData(0);for(let i=0;i<n;i++)c[i]=(Math.random()*2-1)*(1-i/n);const s=a.createBufferSource(),f=a.createBiquadFilter(),g=a.createGain();f.type="bandpass";f.frequency.value=1800;g.gain.value=.12;s.buffer=b;s.connect(f).connect(g).connect(a.destination);s.start()}
+const sayQ=[];let speaking=false;
+function voices(){return speechSynthesis.getVoices().filter(v=>v.lang.startsWith("en"))}
+function say(who,text,cls){
+  const el=document.createElement("div");el.className=cls;el.textContent=`${clk()} ${who}: ${text}`;const R=document.getElementById("radio");R.appendChild(el);R.scrollTop=1e9;
+  if(radioOn&&"speechSynthesis"in window){sayQ.push({text,cls});pump()}
+}
+function pump(){if(speaking||!sayQ.length)return;speaking=true;const {text,cls}=sayQ.shift();
+  if(sayQ.length>4)sayQ.splice(0,sayQ.length-2);
+  chirp(cls=="disp"?1400:900);staticBurst(.15);
+  const u=new SpeechSynthesisUtterance(text),v=voices();
+  if(v.length)u.voice=cls=="disp"?v[0]:v[Math.min(1,v.length-1)];
+  u.rate=1.25;u.pitch=cls=="disp"?1.1:.85;u.volume=.9;
+  u.onend=u.onerror=()=>{staticBurst(.2);chirp(cls=="disp"?1000:700,.05);setTimeout(()=>{speaking=false;pump()},350)};
+  speechSynthesis.speak(u)}
+// ---------- setup ----------
+function setup(key){
+  C=CITIES[key];CB=CODEBOOK[C.codes];units=[];calls=[];other=[];sel=null;
+  document.getElementById("radio").innerHTML="";
+  for(let i=0;i<8;i++)units.push(mkUnit(C.prefix(i),"pd"));
+  for(let i=0;i<2;i++)other.push(mkUnit(`Medic ${i+1}`,"ems"));
+  for(let i=0;i<2;i++)other.push(mkUnit(`Engine ${i+4}`,"fire"));
+  say("SYS",`${C.agency} — shift start, ${units.length} units on patrol`,"sys");
+}
+function mkUnit(id,kind){const x=Math.floor(Math.random()*grid),y=Math.floor(Math.random()*grid);return{id,kind,x,y,px:x,py:y,tx:null,ty:null,path:[],state:"avail",call:null,primary:false}}
+// ---------- calls ----------
+function newCall(type,x,y){
+  const T=TYPES[type];x??=Math.floor(Math.random()*grid);y??=Math.floor(Math.random()*grid);
+  const c={n:++callN,type,T,x,y,addr:addr(x,y),step:0,stepT:0,units:[],started:false,done:false,born:t};
+  calls.unshift(c);sel=c;
+  if(T.selfInit){const u=nearest(x,y,"pd");if(u){assign(u,c);u.x=x;u.y=y;u.px=x;u.py=y;u.path=[];
+    say(u.id,`${C.disp}, ${u.id}, ${T.p==1?"in pursuit":CB.stop}, ${c.addr}`,"unit");
+    say(C.disp,`${u.id}, ${CB.ack}. ${T.p==1?"All units, "+u.id+" in pursuit near "+c.addr:""}`,"disp");}}
+  else say(C.disp,`${PN[T.p]} call, ${type}, ${c.addr}. ${T.p==1?CB.lights+" response.":""}`,"disp");
+  if(T.ems)callOther(c,"ems",T.ems);if(T.fire)callOther(c,"fire",T.fire);
+  if(autoDisp)dispatch(c);
+  render();
+}
+function nearest(x,y,kind){let b=null,bd=1e9;for(const u of (kind=="pd"?units:other))if(u.kind==kind&&u.state=="avail"){const d=Math.abs(u.x-x)+Math.abs(u.y-y);if(d<bd){bd=d;b=u}}return b}
+function callOther(c,kind,n){for(let i=0;i<n;i++){const u=nearest(c.x,c.y,kind);if(!u)break;assign(u,c);route(u,c.x,c.y)}}
+function assign(u,c){u.state="enroute";u.call=c;c.units.push(u)}
+function dispatch(c){
+  const need=c.T.units-c.units.filter(u=>u.kind=="pd").length;
+  for(let i=0;i<need;i++){const u=nearest(c.x,c.y,"pd");if(!u){if(i==0)say(C.disp,`No units available for call ${c.n}, holding`,"disp");break}
+    assign(u,c);route(u,c.x,c.y);
+    say(C.disp,`${u.id}, respond ${c.addr}, ${c.type.toLowerCase()}${c.T.p==1?", "+CB.lights:""}`,"disp");
+    say(u.id,`${CB.enroute}`,"unit");}
+  render();
+}
+function route(u,x,y){u.path=[];let cx=u.x,cy=u.y;while(cx!=x){cx+=Math.sign(x-cx);u.path.push([cx,cy])}while(cy!=y){cy+=Math.sign(y-cy);u.path.push([cx,cy])}}
+function clearUnit(u,quiet){u.state="avail";u.call=null;u.path=[];if(!quiet&&u.kind=="pd")say(u.id,`${CB.clear}, ${CB.avail}`,"unit");}
+// ---------- sim tick ----------
+let last=performance.now(),callTimer=0;
+function tick(now){
+  const spd=+document.getElementById("spd").value,dt=Math.min(.1,(now-last)/1000)*spd;last=now;
+  t+=dt*20; // 1 real sec = 20 sim sec at 1x
+  for(const u of [...units,...other]){
+    if(u.path.length){const fast=u.call&&u.call.T.p==1;const v=(fast?1.6:.9)*dt;const [nx,ny]=u.path[0];
+      u.px+=Math.sign(nx-u.px)*Math.min(v,Math.abs(nx-u.px));u.py+=Math.sign(ny-u.py)*Math.min(v,Math.abs(ny-u.py));
+      if(Math.abs(u.px-nx)<.01&&Math.abs(u.py-ny)<.01){u.x=nx;u.y=ny;u.path.shift();
+        if(!u.path.length&&u.call&&u.state=="enroute"){u.state="scene";if(u.kind=="pd")say(u.id,`${CB.scene}`,"unit");}}}
+    else if(u.state=="avail"&&Math.random()<dt*.3){const nx=Math.max(0,Math.min(grid-1,u.x+rnd([-1,0,1]))),ny=Math.max(0,Math.min(grid-1,u.y+rnd([-1,0,1])));route(u,nx,ny)}
+  }
+  for(const c of calls){if(c.done)continue;
+    const on=c.units.filter(u=>u.state=="scene"&&u.kind=="pd");
+    if(!on.length){if(autoDisp&&!c.units.some(u=>u.kind=="pd")&&Math.random()<dt*.2)dispatch(c);continue}
+    c.started=true;c.stepT+=dt*20/60;
+    if(c.stepT>=c.T.steps[c.step][1]){c.stepT=0;c.step++;
+      if(c.step<c.T.steps.length&&Math.random()<.5)stepRadio(c,on[0]);
+      if(c.step>=c.T.steps.length){c.done=true;c.units.forEach(u=>clearUnit(u,u!==on[0]));c.end=t;
+        say(C.disp,`${CB.ack}, call ${c.n} closed`,"disp");}}
+  }
+  calls=calls.filter(c=>!c.done||t-c.end<120);
+  if(autoCalls){callTimer-=dt;if(callTimer<=0){callTimer=8+Math.random()*14;newCall(rnd(Object.keys(TYPES)))}}
+  draw();if(Math.floor(now/400)!=Math.floor((now-16)/400))render();
+  requestAnimationFrame(tick);
+}
+function stepRadio(c,u){const s=c.T.steps[c.step][0];
+  if(/plate|wants/i.test(s)){say(u.id,`${C.disp}, ${CB.plate}, ${rndPlate()}`,"unit");setTimeout(()=>say(C.disp,`${u.id}, comes back valid, no wants`,"disp"),1200)}
+  else if(/tow/i.test(s))say(u.id,`Requesting ${CB.tow} to ${c.addr}`,"unit");
+  else if(/BOLO/i.test(s))say(C.disp,`All units, BOLO, ${rnd(["silver sedan","red pickup","white SUV","black hatchback"])}, last seen ${rnd(["northbound","southbound","eastbound","westbound"])} from ${c.addr}`,"disp");
+  else if(/custody|arrest/i.test(s))say(u.id,`One in custody, ${CB.ack}`,"unit");
+  else if(/supervisor/i.test(s))say("Sgt",`Supervisor monitoring, continue with caution`,"unit");
+  else say(u.id,s,"unit");}
+const rndPlate=()=>"ABCDEFGHJKLMNPRSTUVWXYZ"[Math.random()*23|0]+"ABCDEFGHJKLMNPRSTUVWXYZ"[Math.random()*23|0]+"-"+(1000+Math.random()*9000|0);
+// ---------- drawing ----------
+const COL={avail:"#3fb950",enroute:"#d29922",scene:"#f85149"};
+function draw(){
+  ctx.fillStyle="#0f141b";ctx.fillRect(0,0,W,H);
+  // blocks
+  const bw=W/grid,bh=H/grid;ctx.fillStyle="#18202a";
+  for(let i=0;i<grid;i++)for(let j=0;j<grid;j++)ctx.fillRect(i*bw+bw*.12,j*bh+bh*.12,bw*.76,bh*.76);
+  ctx.strokeStyle="#2b3644";ctx.lineWidth=bw*.18;
+  for(let i=0;i<grid;i++){ctx.beginPath();ctx.moveTo(cellX(i),0);ctx.lineTo(cellX(i),H);ctx.stroke();ctx.beginPath();ctx.moveTo(0,cellY(i));ctx.lineTo(W,cellY(i));ctx.stroke()}
+  ctx.fillStyle="#56606d";ctx.font=`${11*devicePixelRatio}px system-ui`;
+  for(let i=0;i<grid;i++){ctx.fillText(C.streets[i%C.streets.length],cellX(i)+4,12*devicePixelRatio);ctx.fillText(C.streets[(i+7)%C.streets.length],4,cellY(i)-4)}
+  // calls
+  const blink=Math.floor(performance.now()/350)%2;
+  for(const c of calls){if(c.done)continue;const x=cellX(c.x),y=cellY(c.y),r=bw*.32;
+    ctx.fillStyle=c.T.p==1?"#ff6b6b55":c.T.p==2?"#ffb34744":"#7ee78733";ctx.beginPath();ctx.arc(x,y,r*(c===sel?1.4:1),0,7);ctx.fill();
+    ctx.fillStyle="#fff";ctx.font=`bold ${11*devicePixelRatio}px system-ui`;ctx.fillText(c.n,x-10*devicePixelRatio,y-r-3)}
+  // units
+  for(const u of [...units,...other]){const x=W*(u.px+.5)/grid,y=H*(u.py+.5)/grid,s=7*devicePixelRatio;
+    if(u.kind=="pd"){ctx.fillStyle=COL[u.state];ctx.fillRect(x-s,y-s*.6,s*2,s*1.2);
+      if(u.state=="enroute"&&u.call&&u.call.T.p==1){ctx.fillStyle=blink?"#f00":"#06f";ctx.fillRect(x-s*.6,y-s*.9,s*1.2,s*.4)}}
+    else{ctx.fillStyle=u.kind=="ems"?"#fff":"#e5534b";ctx.beginPath();ctx.arc(x,y,s*.8,0,7);ctx.fill()}
+    ctx.fillStyle="#cdd9e5";ctx.font=`${9*devicePixelRatio}px Consolas,monospace`;ctx.fillText(u.id,x+s+2,y+3)}
+}
+// ---------- side panel ----------
+const clk=()=>{const s=Math.floor(t)%86400;return `${String(s/3600|0).padStart(2,"0")}:${String(s/60%60|0).padStart(2,"0")}`};
+function render(){
+  document.getElementById("clock").textContent=clk()+" — "+C.name;
+  document.getElementById("units").innerHTML=[...units,...other].map(u=>`<div class="u"><span>${u.id}</span><span>${u.call?"#"+u.call.n:""} <span class="st" style="background:${u.kind=="pd"?COL[u.state]+"44":"#30363d"}">${{avail:CB.avail.split(",")[0],enroute:"en route",scene:"on scene"}[u.state]}</span></span></div>`).join("");
+  document.getElementById("calls").innerHTML=calls.map(c=>`<div class="c ${c===sel?"sel":""}" data-n="${c.n}">
+   <div class="t"><span class="p${c.T.p}">#${c.n} ${PN[c.T.p]} ${c.type}</span><span>${c.done?"CLOSED":c.started?"working":"pending"}</span></div>
+   <div style="color:#8b949e">${c.addr} — ${c.units.map(u=>u.id).join(", ")||"no units"}</div>
+   ${c===sel?`<ol>${c.T.steps.map((s,i)=>`<li class="${i<c.step?"done":i==c.step&&c.started?"now":""}">${s[0]}</li>`).join("")}</ol>${!c.done?`<button data-d="${c.n}" style="margin-top:4px">Send another unit</button>`:""}`:""}</div>`).join("")||`<div class="sys">No active calls</div>`;
+}
+document.getElementById("calls").onclick=e=>{const d=e.target.dataset.d;if(d){const c=calls.find(c=>c.n==d);const u=nearest(c.x,c.y,"pd");if(u){assign(u,c);route(u,c.x,c.y);say(C.disp,`${u.id}, assist on ${c.addr}`,"disp");say(u.id,CB.enroute,"unit")}else say(C.disp,"No units available","disp");render();return}
+  const el=e.target.closest(".c");if(el){sel=calls.find(c=>c.n==el.dataset.n);render()}};
+// ---------- controls ----------
+const cs=document.getElementById("city");cs.innerHTML=Object.entries(CITIES).map(([k,v])=>`<option value="${k}">${v.name}</option>`).join("");
+cs.onchange=()=>{speechSynthesis.cancel();sayQ.length=0;speaking=false;setup(cs.value);render()};
+document.getElementById("ctype").innerHTML=Object.keys(TYPES).map(k=>`<option>${k}</option>`).join("");
+document.getElementById("place").onclick=e=>{placeMode=!placeMode;e.target.classList.toggle("on",placeMode);e.target.textContent=placeMode?"Click the map…":"Place call"};
+document.getElementById("rand").onclick=()=>newCall(rnd(Object.keys(TYPES)));
+cv.onclick=e=>{ac();const r=cv.getBoundingClientRect(),x=Math.floor((e.clientX-r.left)/r.width*grid),y=Math.floor((e.clientY-r.top)/r.height*grid);
+  if(placeMode){newCall(document.getElementById("ctype").value,x,y);placeMode=false;const b=document.getElementById("place");b.classList.remove("on");b.textContent="Place call"}};
+const tog=(id,get,set,lbl)=>{const b=document.getElementById(id);b.onclick=()=>{set(!get());b.classList.toggle("on",get());if(lbl)b.textContent=lbl+(get()?"ON":"OFF")}};
+tog("auto",()=>autoCalls,v=>autoCalls=v,"Auto calls: ");
+tog("autod",()=>autoDisp,v=>autoDisp=v,"Auto dispatch: ");
+tog("vol",()=>radioOn,v=>{radioOn=v;if(!v){speechSynthesis.cancel();sayQ.length=0;speaking=false}});
+document.body.addEventListener("click",()=>ac(),{once:true});
+resize();setup("atl");render();requestAnimationFrame(tick);
+</script>
+</body>
+</html>
