@@ -128,11 +128,11 @@ for(const f of MAPID=="dobbins"?["geo_dob.js","bldg_dob.js","stores_dob.js","fra
 "use strict";
 // ---------- which map: Lithia Springs (default) or Dobbins ARB / Marietta (?map=dobbins) ----------
 const DOB=MAPID=="dobbins",RYY=MAPID=="ryy",OTHER=MAPID!="lithia";
-const MP=DOB?{town:"Marietta",county:"Cobb County",agency:"Cobb County Police",hosp:"Wellstar Kennestone",rr:"CSX",hwy:"I-75",home:"340378V",l1:/Atlanta Terminal/,l1n:"CSX Atlanta Terminal Subdivision",l2:null,mdt:"COBB PD MOBILE DATA TERMINAL",
+const MP=DOB?{town:"Marietta",county:"Cobb County",agency:"Cobb County Police",cam:"COBB PD",hosp:"Wellstar Kennestone",rr:"CSX",hwy:"I-75",home:"340378V",l1:/Atlanta Terminal/,l1n:"CSX Atlanta Terminal Subdivision",l2:null,mdt:"COBB PD MOBILE DATA TERMINAL",
   air:1,mil:1,tower:"Dobbins Tower",rwy:["11","29"],rwyS:"one one two niner",rwyN:"RWY 11/29",baseName:"Dobbins perimeter",calls:["Herky 21","Herky 33","Herky 45","Reach 512","Herky 17"]}
- :RYY?{town:"Kennesaw",county:"Cobb County",agency:"Cobb County Police",hosp:"Wellstar Kennestone",rr:"CSX",hwy:"I-75",home:"340408K",l1:/W&A/,l1n:"CSX W&A Subdivision",l2:null,mdt:"COBB PD MOBILE DATA TERMINAL",
+ :RYY?{town:"Kennesaw",county:"Cobb County",agency:"Cobb County Police",cam:"COBB PD",hosp:"Wellstar Kennestone",rr:"CSX",hwy:"I-75",home:"340408K",l1:/W&A/,l1n:"CSX W&A Subdivision",l2:null,mdt:"COBB PD MOBILE DATA TERMINAL",
   air:1,mil:0,tower:"McCollum Tower",rwy:["9","27"],rwyS:"niner two seven",rwyN:"RWY 9/27",baseName:"airport fence",calls:["Cessna 4-7-Kilo","Citation 2-1-Charlie","Skyhawk 8-2-Mike","Learjet 6-0-Papa","Cirrus 3-1-Tango"]}
- :{town:"Lithia Springs",county:"Douglas County",agency:"Douglas County Sheriff",hosp:"Wellstar Douglas",rr:"NS",hwy:"I-20",home:"726570V",l1:/East End/,l1n:"NS East End District",l2:/Atlanta North/,mdt:"DCSO MOBILE DATA TERMINAL"};
+ :{town:"Lithia Springs",county:"Douglas County",agency:"Douglas County Sheriff",cam:"DCSO",hosp:"Wellstar Douglas",rr:"NS",hwy:"I-20",home:"726570V",l1:/East End/,l1n:"NS East End District",l2:/Atlanta North/,mdt:"DCSO MOBILE DATA TERMINAL"};
 const XSN=()=>{try{return XS.name||"the crossing"}catch(e){return "the crossing"}};
 function FX(t){if(!OTHER||typeof t!="string")return t;if(RYY)t=t.replace(/\bSF (\d)/g,"Cobb 4-1$1").replace(/K-9 1/g,"Cobb K-9").replace(/Security Forces/g,"Cobb Police").replace(/Base Defense Ops/g,"Airport Operations").replace(/Dobbins Tower/g,MP.tower).replace(/\bOSI \+ /g,"FAA + ").replace(/18 U\.S\.C\. 1382/g,"OCGA 16-7-21").replace(/a military installation/g,"airport property").replace(/\bSF\b/g,"Police").replace(/Dobbins/g,"the airport");return t.replace(/Douglas County Sheriff/g,"Cobb County Police").replace(/Douglas County Roads|Douglas Co\. Roads/g,"Cobb DOT").replace(/Wellstar Douglas/g,"Wellstar Kennestone").replace(/Douglas Co\./g,"Cobb Co.").replace(/Douglas County/g,"Cobb County").replace(/Lithia Springs/g,MP.town).replace(/I-20/g,"I-75").replace(/\bNS Dispatch\b/g,"CSX Dispatch").replace(/Sweetwater Road|Sweetwater Rd|Sweetwater/g,XSN()).replace(/East End District/g,"Atlanta Terminal Sub").replace(/the Veterans Memorial Hwy light|Veterans Memorial Hwy|Veterans Mem Hwy/g,"the nearest light").replace(/Hwy 78/g,"cross street")}
 if(OTHER){document.title=DOB?"gita — Dobbins ARB / Marietta":"gita — Cobb County Intl / Kennesaw";const L=document.querySelector("#loading div:last-child");if(L)L.textContent=DOB?"Marietta, GA — Dobbins Air Reserve Base":"Kennesaw, GA — Cobb County International Airport (KRYY)";const m=document.querySelector("#mdt .mh span");if(m)m.textContent=MP.mdt}
@@ -144,7 +144,9 @@ const rand=(a,b)=>a+Math.random()*(b-a), pick=a=>a[Math.random()*a.length|0], cl
 const MPH=0.44704;
 let simT=0, speed=1, CLOCK0=13*3600;
 const setHour=h=>{CLOCK0=Math.round(h*3600-simT)};
-const _vol=JSON.parse(localStorage.getItem("xsimVol")||"[0.35,0.6]");const OPT={rvol:_vol[0],svol:_vol[1],traffic:"normal",trains:"normal",night:false,rain:false,randomInc:false,special:true,sfx:true,voice:true,fx:true,labels:true,hydro:true};
+function LSget(k,d,ok=()=>true){try{const v=JSON.parse(localStorage.getItem(k));return v!=null&&ok(v)?v:d}catch(e){return d}}
+function LSset(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+const _vol=LSget("xsimVol",[0.35,0.6],v=>Array.isArray(v)&&v.length==2&&v.every(n=>typeof n=="number"&&n>=0&&n<=1));const OPT={rvol:_vol[0],svol:_vol[1],traffic:"normal",trains:"normal",night:false,rain:false,randomInc:false,special:true,sfx:true,voice:true,fx:true,labels:true,hydro:true};
 
 // =====================================================================
 //  three.js scene
@@ -595,7 +597,7 @@ function leave(c){c.code3=false;c.emerg=false;c.park=false;c.arrived=false;const
 const VOICES_DEF={dispatch:{variant:"f2",pitch:52,speed:178,name:"Dispatch (Douglas Co. 911)"},
   d0:{variant:"m1",pitch:38,speed:172,name:"Deputy voice A"},d1:{variant:"m3",pitch:46,speed:182,name:"Deputy voice B"},d2:{variant:"m6",pitch:34,speed:168,name:"Deputy voice C"},d3:{variant:"f4",pitch:50,speed:180,name:"Deputy voice D"},
   rr:{variant:"m2",pitch:40,speed:165,name:"NS railroad dispatcher"},eng:{variant:"croak",pitch:42,speed:160,name:"Train engineer"},fire:{variant:"m4",pitch:36,speed:170,name:"Fire / EMS"},civ:{variant:"f5",pitch:58,speed:185,name:"911 caller"}};
-let VOICES=JSON.parse(localStorage.getItem("xsimVoices")||"null")||structuredClone(VOICES_DEF);
+let VOICES=LSget("xsimVoices",null,v=>typeof v=="object"&&v.dispatch)||structuredClone(VOICES_DEF);
 for(const k in VOICES_DEF)VOICES[k]??=structuredClone(VOICES_DEF[k]);
 const VARIANTS=["m1","m2","m3","m4","m5","m6","m7","f1","f2","f3","f4","f5","croak","klatt","klatt2","klatt3","whisper"];
 const rq=[];let rBusy=false;
@@ -1005,7 +1007,7 @@ function drawTab(){[...$("tabs").children].forEach(b=>b.classList.toggle("on",b.
      ${ck("night","Night")}${ck("nightShift","Night shift (more DUIs + random calls)")}${ck("rain","Rain")}${OPT.rain?ck("hydro","↳ Hydroplaning (cars can spin out)"):""}${ck("special","School buses + hazmat trucks")}${ck("randomInc","Random incidents (off = it's fine mode)")}<div class="row"><label for="o_chaosT"><b style="color:#ff5a36">🔥 CHAOS MODE</b> — calls nonstop, pileups, fires, everything</label><input type="checkbox" id="o_chaosT" ${OPT.chaos?"checked":""}></div>
      <h4>Sound</h4><div class="row"><label>Radio volume</label><input type="range" min="0" max="100" value="${OPT.rvol*100}" data-o="rvol"></div><div class="row"><label>Bells/horns/sirens volume</label><input type="range" min="0" max="100" value="${OPT.svol*100}" data-o="svol"></div>${ck("sfx","Bells / horns / sirens")}${ck("voice","Radio voices")}${ck("fx","Radio static effect")}
      <h4>View</h4>${ck("labels","Street labels")}`;
-    T.onchange=e=>{const k=e.target.dataset.o;if(e.target.id=="o_chaosT"){AC();setChaos(e.target.checked);return}if(e.target.id=="spd"){speed=+e.target.value;return}if(!k)return;if(e.target.type=="range"){OPT[k]=e.target.value/100;if(sfxBus)sfxBus.gain.value=OPT.svol;localStorage.setItem("xsimVol",JSON.stringify([OPT.rvol,OPT.svol]));return}OPT[k]=e.target.type=="checkbox"?e.target.checked:e.target.value;applyEnv();if(k=="rain"||k=="nightShift")drawTab()}}
+    T.onchange=e=>{const k=e.target.dataset.o;if(e.target.id=="o_chaosT"){AC();setChaos(e.target.checked);return}if(e.target.id=="spd"){speed=+e.target.value;return}if(!k)return;if(e.target.type=="range"){OPT[k]=e.target.value/100;if(sfxBus)sfxBus.gain.value=OPT.svol;LSset("xsimVol",[OPT.rvol,OPT.svol]);return}OPT[k]=e.target.type=="checkbox"?e.target.checked:e.target.value;applyEnv();if(k=="rain"||k=="nightShift")drawTab()}}
   else if(tab=="rules"){T.innerHTML=`<h4>Happening now</h4>${ruleFeed.slice(0,4).map(f=>`<div class="rule flash"><b>${RULES[f.k][0]}</b>${clockAt(f.t)}</div>`).join("")||'<div style="color:#7d8590">—</div>'}
      <h4>Rules at this crossing</h4>${Object.values(RULES).map(r=>`<div class="rule"><b>${r[0]}</b>${r[1]}</div>`).join("")}
      <div style="color:#7d8590;font-size:11px;margin-top:8px">Real Georgia laws, summarized. Police radio codes vary by agency, so the ones here are approximate.</div>`}
@@ -1013,9 +1015,9 @@ function drawTab(){[...$("tabs").children].forEach(b=>b.classList.toggle("on",b.
      <div class="row"><label>Voice</label><select data-vk="${k}" data-f="variant">${VARIANTS.map(x=>`<option ${x==v.variant?"selected":""}>${x}</option>`).join("")}</select></div>
      <div class="row"><label>Pitch ${v.pitch}</label><input type="range" min="0" max="99" value="${v.pitch}" data-vk="${k}" data-f="pitch"></div>
      <div class="row"><label>Speed ${v.speed}</label><input type="range" min="110" max="260" value="${v.speed}" data-vk="${k}" data-f="speed"></div></div>`).join("")+`<button id="vreset">Reset voices</button>`;
-    T.onchange=e=>{const k=e.target.dataset.vk;if(!k)return;const f=e.target.dataset.f;VOICES[k][f]=f=="variant"?e.target.value:+e.target.value;localStorage.setItem("xsimVoices",JSON.stringify(VOICES));drawTab()};
+    T.onchange=e=>{const k=e.target.dataset.vk;if(!k)return;const f=e.target.dataset.f;VOICES[k][f]=f=="variant"?e.target.value:+e.target.value;LSset("xsimVoices",VOICES);drawTab()};
     T.onclick=e=>{if(e.target.dataset.test){AC();const k=e.target.dataset.test;rq.length=0;radio(null,VOICES[k].name,k,k=="dispatch"?"Three fourteen, respond to Sweetwater Road at the tracks":k=="rr"?"All trains, East End District, stop and hold":k=="eng"?"Emergency, emergency, we're in emergency":k=="civ"?"There's a car stuck on the railroad tracks":"Ten four, en route","unit")}
-      if(e.target.id=="vreset"){VOICES=structuredClone(VOICES_DEF);localStorage.removeItem("xsimVoices");drawTab()}}}}
+      if(e.target.id=="vreset"){VOICES=structuredClone(VOICES_DEF);(()=>{try{localStorage.removeItem("xsimVoices")}catch(e){}})();drawTab()}}}}
 const clockAt=t=>{const s=(CLOCK0+t)%86400;return " — "+String(s/3600|0).padStart(2,"0")+":"+String(s/60%60|0).padStart(2,"0")};
 setInterval(()=>{if(tab=="calls"||tab=="rules"||tab=="dispatch")uiDirty=true},1000);
 
@@ -1126,16 +1128,19 @@ function camOverlay(){const o=$("camOv");if(!camMode||camMode=="chase"){o.classN
   const d=new Date(),ds=`${String(d.getMonth()+1).padStart(2,"0")}/${String(d.getDate()).padStart(2,"0")}/${d.getFullYear()}`;
   if(camMode=="heli"){$("camTL").textContent=`AIR 1  FLIR  WHT-HOT\nALT 800 FT  ${clock()}`;$("camTR").textContent=`TGT ${Math.round((HELI.tgt.v||0)/MPH)} MPH\n${ROADAT(HELI.tgt.x,HELI.tgt.z).toUpperCase()}`;return}
   const u=camUnit();if(!u)return;
-  if(camMode=="dash"){$("camTL").innerHTML=`DCSO UNIT ${u.name}  DASH 1\n${ds} ${clock()}`;$("camTR").innerHTML=`${Math.abs(Math.round(u.v/MPH))} MPH  ${u.code3?"LIGHTS ":""}<span class=rec>● REC</span>\nGPS ${ROADAT(u.x,u.z).toUpperCase()}`}
+  if(camMode=="dash"){$("camTL").innerHTML=`${u.type=="sf"&&MP.mil?"94 SFS":MP.cam} UNIT ${u.name}  DASH 1\n${ds} ${clock()}`;$("camTR").innerHTML=`${Math.abs(Math.round(u.v/MPH))} MPH  ${u.code3?"LIGHTS ":""}<span class=rec>● REC</span>\nGPS ${ROADAT(u.x,u.z).toUpperCase()}`}
   else{$("camTL").innerHTML=`BODY CAM  ${u.name}\n${ds} ${clock()}`;$("camTR").innerHTML=`<span class=rec>● REC</span>`}}
 function hud(){if(!PL)return;$("hud").innerHTML=`${Math.abs(Math.round(PL.v/MPH))} MPH · ${PL.code3?"<span style='color:#ff6b6b'>🚨 LIGHTS ON</span>":"lights off"}${PL.pulled?" · TRAFFIC STOP":""}${PL.slip>3?" · <span class=slip>HYDROPLANING</span>":""}`}
 
 // ---------- MDT ----------
+function mdtXing(f){const ens=String(f.ens||"").replace(/^(\d{3})(\d{3})(\d{4})$/,"$1-$2-$3")||"SEE BLUE SIGN";
+  return `${String(f.street||XS.name).toUpperCase()} · ${f.rr} ${String(f.sub||"").toUpperCase()} SUB · MP ${parseFloat(f.mp)||"?"}<br>EMERGENCY (BLUE ENS SIGN): ${ens}<br>~${f.trains||0} FREIGHT${f.pax?` + ${f.pax} PASSENGER`:""}/DAY · TRACK SPEED ${f.speed||"?"} · ROAD ${f.road||"?"}<br>${f.gates||0} GATES · ${f.flash||0} FLASHER PAIRS · ${f.tracks||1} TRACK${f.tracks>1?"S":""}<br>`}
+function mdtAcc(f){const a=f.acc||[];return `FRA ACCIDENTS ON FILE: ${a.length} (${a.filter(x=>x.kil>0).length} FATAL, ${a.reduce((t,x)=>t+(+x.inj||0),0)} INJURED)`}
 function renderMDT(){if(!$("mdt").classList.contains("on"))return;const I=(PL&&incs.find(i=>!i.done&&i.youOn))||focus||incs.find(i=>!i.done);
   const tr=trains.filter(T=>T.L===XS.L).map(T=>{const d=Math.round((XS.rs-T.head)*T.dir);return `${T.id} ${Math.round(T.v/MPH)}MPH ${d>0?d+"M OUT":"PASSING"}`}).join(" | ")||"NONE";
   let h=`<div class=ms>ACTIVE CALL</div>`+(I?`#${I.n} ${I.type.toUpperCase()}<br>LOC: ${ROADAT(I.x,I.z).toUpperCase()}<br>STATUS: ${I.done?"CLOSED":"ACTIVE"} — ${(I.steps[I.cur]||"").toUpperCase()}<br>UNITS: ${I.units.filter(u=>u.name).map(u=>u.name).join(", ")||"NONE YET"}`:"NO ACTIVE CALLS");
   if(PL&&PL.pulled){const o=PL.pulled,st=isStolen(o.plate);h+=`<div class=ms>TRAFFIC STOP</div>${COLNAME(o.mesh.children[0].material.color.getHex()).toUpperCase()} ${o.type.toUpperCase()} · TAG ${o.plate}<br>${lookup(o.plate)}<br>`+(st?`<button data-m=arrest>Felony stop + call backup</button>`:`<button data-m=warn>Warning</button> <button data-m=cite>Citation</button>`)}
-  h+=`<div class=ms>CROSSING ${XS.id} (DOT)</div>S SWEETWATER RD · NS ATLANTA TERMINAL SUB · MP 652.68<br>EMERGENCY (BLUE ENS SIGN): 800-946-4744<br>~14 FREIGHT + 2 AMTRAK/DAY · TRACK SPEED 50 · ROAD 35<br>2 GATES · 7 LED FLASHER PAIRS · CONSTANT WARNING TIME · SIGNAL PREEMPT<br>GATES: ${XS.gate<.05?"DOWN":XS.gate<1.55?"MOVING":"UP"} · TRAINS: ${tr}<br>FRA ACCIDENTS ON FILE: 12 (0 FATAL, 2 INJURED)`;
+  h+=`<div class=ms>CROSSING ${XS.id} (DOT)</div>`+(OTHER&&XS.fra?mdtXing(XS.fra):`S SWEETWATER RD · NS ATLANTA TERMINAL SUB · MP 652.68<br>EMERGENCY (BLUE ENS SIGN): 800-946-4744<br>~14 FREIGHT + 2 AMTRAK/DAY · TRACK SPEED 50 · ROAD 35<br>2 GATES · 7 LED FLASHER PAIRS · CONSTANT WARNING TIME · SIGNAL PREEMPT<br>`)+`GATES: ${XS.gate<.05?"DOWN":XS.gate<1.55?"MOVING":"UP"} · TRAINS: ${tr}<br>`+(OTHER&&XS.fra?mdtAcc(XS.fra):`FRA ACCIDENTS ON FILE: 12 (0 FATAL, 2 INJURED)`);
   h+=`<div class=ms>UNITS</div>`+CALLS.map(n=>`${n} ${busy(n)?"<span class=bad>BUSY</span>":"AVAIL"}`).join(" · ")+(PL?` · ${UNIT_ME} (YOU)`:"");
   if(RECENT.length)h+=`<div class=ms>RECENT TAGS RUN</div>`+RECENT.slice(0,5).map(p=>`${p} — ${lookup(p)}`).join("<br>");
   $("mdtBody").innerHTML=h}
@@ -1322,7 +1327,7 @@ addEventListener("keydown",e=>{if(e.target.tagName=="INPUT"||e.repeat)return;con
 for(const b of $("pad").querySelectorAll("[data-key]")){const k=b.dataset.key,dn=e=>{e.preventDefault();KEYS[k]=1;AC()},up=e=>{e.preventDefault();KEYS[k]=0};b.addEventListener("pointerdown",dn);b.addEventListener("pointerup",up);b.addEventListener("pointerleave",up);b.addEventListener("pointercancel",up)}
 $("padL").onclick=()=>{if(PL){PL.code3=PL.emerg=!PL.code3;AC()}};
 $("mdtX").onclick=()=>$("mdt").classList.remove("on");
-$("plateGo").onclick=()=>{const p=$("plateIn").value.toUpperCase().trim();if(!p)return;$("plateOut").innerHTML=`${p} — ${lookup(p)}`;beep(1200,.05)};
+$("plateGo").onclick=()=>{const p=$("plateIn").value.toUpperCase().trim();if(!p)return;{const o=$("plateOut"),r=document.createElement("span");r.innerHTML=lookup(p);o.textContent=p+" — ";o.append(r)};beep(1200,.05)};
 $("plateIn").onkeydown=e=>{if(e.key=="Enter")$("plateGo").click()};
 $("mdtBody").onclick=e=>{const m=e.target.dataset.m;if(!m||!PL||!PL.pulled)return;if(m=="arrest")return arrestStop();releaseStop(m=="warn"?"Verbal warning issued, ten eight":"One citation issued, ten eight");renderMDT()};
 setInterval(renderMDT,700);
@@ -1420,13 +1425,13 @@ Object.assign(INC,{
 
 // ---------- every crossing real (FRA) + places + road problems + suspects who run ----------
 let placeOpen=null;const HISTX=new Map();
-function histFor(X){if(X===XS){HIST.forEach(r=>r.xid??=X.id);return HIST}if(HISTX.has(X))return HISTX.get(X);const F=X.fra;
+function histFor(X){if(X===XS&&!OTHER){HIST.forEach(r=>r.xid??=X.id);return HIST}if(HISTX.has(X))return HISTX.get(X);const F=X.fra;
   const out=(F?F.acc:[]).map(a=>{const y=+a.date.slice(0,4),ped=/pedestrian/i.test(a.user);
     const veh=/trailer/i.test(a.user)?"semi":/pick-up/i.test(a.user)?"pickup":/^truck|van/i.test(a.user)?"van":/other/i.test(a.user)?"suv":"sedan";
     let mode="thru";const vmph=/did not stop/i.test(a.act)?22:/proceeded/i.test(a.act)?8:5;
     if(/trapped/i.test(a.pos))mode="trapped";else if(/stalled|stopped on|blocked/i.test(a.pos))mode=/around/i.test(a.act)?"around":"stall";else if(/around/i.test(a.act))mode="around";
     const hr=a.vis=="Dawn"?6.5:a.vis=="Dusk"?19.25:a.vis=="Dark"?(a.ampm=="AM"?4.5:21.5):(a.ampm=="AM"?9.5:15);
-    return {...a,xid:X.id,hr,veh,mode,vmph,mph:Math.max(3,a.mph||10),train:y<1982?"Southern Ry freight":"NS freight",temp:a.temp||"?",noplay:a.kil>0?"fatal":ped?"pedestrian":""}});
+    return {...a,xid:X.id,hr,veh,mode,vmph,mph:Math.max(3,a.mph||10),train:(X.fra&&X.fra.rr||MP.rr)=="CSX"?(y<1983?"L&N freight":y<1986?"Seaboard System freight":"CSX freight"):y<1982?"Southern Ry freight":"NS freight",temp:a.temp||"?",noplay:a.kil>0?"fatal":ped?"pedestrian":""}});
   HISTX.set(X,out);return out}
 function flyTo(x,z){if(typeof camMode!="undefined"&&camMode)exitCam();setFocus(null);const t0=controls.target.clone(),c0=camera.position.clone(),off=c0.clone().sub(t0);if(off.length()>420)off.setLength(260);if(off.y<60)off.y=90;
   const t1=new THREE.Vector3(x,0,z),c1=t1.clone().add(off);let k=0;const iv=setInterval(()=>{k=Math.min(1,k+.05);const e=k*k*(3-2*k);controls.target.lerpVectors(t0,t1,e);camera.position.lerpVectors(c0,c1,e);controls.update();if(k>=1)clearInterval(iv)},16)}
