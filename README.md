@@ -20,6 +20,7 @@ Play it at **https://gita.sambonius.net**, or open `index.html` in a browser. Th
 - Suspects don't always stop: some take off, and it turns into a pursuit
 - Car physics: body roll, nose dive on hard braking, drifting with tire smoke + skid marks, and a handbrake drift (Space) when you drive
 - Dispatcher mode: you pick which unit goes to each call, and mutual aid from other agencies comes in when everyone's busy
+- ⏱️ **Shift mode:** run a 1, 4 or full 8-hour shift as the dispatcher. Calls come in on their own, and at the end you get a shift report with a grade: calls closed, average response time, calls nobody picked up, callers left waiting, mutual aid, how busy your units were, and your own collisions
 - 🔥 Chaos mode
 - Drive your own patrol car, with chase, dash, bodycam and helicopter cameras, plus an MDT for running plates
 - Rain, hydroplaning, night, fog, and a police radio with voices
