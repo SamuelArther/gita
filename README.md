@@ -13,6 +13,7 @@ Play it at **https://gita.sambonius.net**, or open `index.html` in a browser. Th
 - Calls: crashes, pursuits (with a helicopter + spike strips), DUIs, robberies, speeders, stalled cars on the tracks, gate runners, derailments, pileups, tanker fires, car fires
 - **Places:** every railroad crossing on the map with its real FRA record (gates, trains/day, every accident). Replay real accidents at any crossing with the real train speed, weather and time of day. Hyde St is passive (crossbuck only), like the real one
 - Road problems: traffic lights knocked out (a deputy directs traffic), red-light T-bone crashes, stop signs run over, flooded roads with water rescues, broken-down cars at rush hour
+- **I-20:** both directions with 3 lanes at 70 mph, the real ramps (Overture Maps), and the real overpasses (Lee Rd, Mount Vernon Rd, N County Line Rd, S Burnt Hickory Rd) that cars drive over. I-20 wrecks bring State Patrol, Douglas County fire/EMS, and a GDOT HERO truck that cones off the lanes
 - Suspects don't always stop: some take off, and it turns into a pursuit
 - Car physics: body roll, nose dive on hard braking, drifting with tire smoke + skid marks, and a handbrake drift (Space) when you drive
 - Dispatcher mode: you pick which unit goes to each call, and mutual aid from other agencies comes in when everyone's busy

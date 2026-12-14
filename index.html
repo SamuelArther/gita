@@ -122,6 +122,7 @@ body.chaos #status .big{color:#ff5a36}
 <script src="three.min.js"></script>
 <script src="orbit.js"></script>
 <script src="geo.js"></script>
+<script src="hwy.js"></script>
 <script src="bldg.js"></script>
 <script src="stores.js"></script>
 <script src="fra.js"></script>
@@ -175,7 +176,7 @@ function ribbon(pts,w,y,acc){
     if(i>0){const a=pts[i-1],b=pts[i],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1;dx+=(b[0]-a[0])/l;dz+=(b[1]-a[1])/l}
     if(i<n-1){const a=pts[i],b=pts[i+1],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1;dx+=(b[0]-a[0])/l;dz+=(b[1]-a[1])/l}
     const l=Math.hypot(dx,dz)||1;const nx=-dz/l*w/2,nz=dx/l*w/2;const p=pts[i];
-    const b=acc.v.length/3;acc.v.push(p[0]+nx,y,p[1]+nz,p[0]-nx,y,p[1]-nz);
+    const b=acc.v.length/3;const yy=y+(p[2]||0);acc.v.push(p[0]+nx,yy,p[1]+nz,p[0]-nx,yy,p[1]-nz);
     if(i>0)acc.i.push(b-2,b,b-1,b-1,b,b+1);
   }
 }
@@ -183,19 +184,43 @@ function accMesh(acc,mat){const g=new THREE.BufferGeometry();g.setAttribute("pos
 function polyMesh(polys,y,mat){const v=[],ix=[];for(const pts of polys){if(pts.length<3)continue;const sh=new THREE.Shape(pts.map(p=>new THREE.Vector2(p[0],-p[1])));const g=new THREE.ShapeGeometry(sh);g.rotateX(-Math.PI/2);
   const pa=g.attributes.position.array,b=v.length/3;for(let i=0;i<pa.length;i++)v.push(i%3==1?y:pa[i]);const id=g.index?g.index.array:[...Array(pa.length/3).keys()];for(const k of id)ix.push(b+k);g.dispose()}
   return accMesh({v,i:ix},mat)}
-const roadW=r=>r.k=="motorway"?14.4:r.k=="trunk"||r.k=="primary"?Math.max(2,r.l||2)*3.6:r.k=="secondary"||r.k=="tertiary"?(r.l>=3?10.8:7.6):r.k=="service"?4.2:6.6;
+const roadW=r=>r.k=="motorway"?14.4:r.k=="link"?5.2:r.k=="trunk"||r.k=="primary"?Math.max(2,r.l||2)*3.6:r.k=="secondary"||r.k=="tertiary"?(r.l>=3?10.8:7.6):r.k=="service"?4.2:6.6;
 
 // land: woods, water, streams
 polyMesh(G.woods||[],.02,M(0x4d6e35));
 polyMesh(G.water||[],.03,M(0x3f6f8e));
 {const a={v:[],i:[]};for(const st of G.streams||[])ribbon(st.p,st.w,.035,a);accMesh(a,M(0x3f6f8e))}
+// overpasses: where a street crosses I-20 without a junction, the street goes over on a bridge (Lee Rd, Mount Vernon Rd, N County Line Rd...)
+const BRS=[],BR_H=7;
+{const segX=(a,b,c,d)=>{const r=(b[0]-a[0])*(d[1]-c[1])-(b[1]-a[1])*(d[0]-c[0]);if(Math.abs(r)<1e-9)return null;const t=((c[0]-a[0])*(d[1]-c[1])-(c[1]-a[1])*(d[0]-c[0]))/r,u=((c[0]-a[0])*(b[1]-a[1])-(c[1]-a[1])*(b[0]-a[0]))/r;return t>=0&&t<=1&&u>=0&&u<=1?[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]:null};
+ const mw=G.roads.filter(r=>r.k=="motorway");
+ for(const r of G.roads){if(/motorway|link|service/.test(r.k))continue;const ids=new Set(r.id);
+  for(let i=1;i<r.p.length;i++){const a=r.p[i-1],b=r.p[i];
+   for(const m of mw){if(m.id.some(id=>ids.has(id)))continue;for(let j=1;j<m.p.length;j++){const X=segX(a,b,m.p[j-1],m.p[j]);if(X){const l=Math.hypot(b[0]-a[0],b[1]-a[1]);BRS.push({x:X[0],z:X[1],ux:(b[0]-a[0])/l,uz:(b[1]-a[1])/l,n:r.n||("#"+r.id[0]),w:roadW(r)})}}}}}
+ for(const r of G.roads){if(/motorway|link/.test(r.k))continue;const key=r.n||("#"+r.id[0]);if(BRS.some(B=>B.n===key&&r.p.some(q=>Math.hypot(q[0]-B.x,q[1]-B.z)<90)))r.br=key}}
+function brProf(x,z,key){let h=0;for(const B of BRS){if(B.n!==key)continue;const dx=x-B.x,dz=z-B.z,al=Math.abs(dx*B.ux+dz*B.uz),lat=Math.abs(dx*-B.uz+dz*B.ux);if(lat>B.w/2+6||al>74)continue;const t=al<14?1:1-(al-14)/60;h=Math.max(h,BR_H*(t*t*(3-2*t)))}return h}
+function elevP(r){const o=[];for(let i=1;i<r.p.length;i++){const a=r.p[i-1],b=r.p[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.ceil(L/4));for(let k=i==1?0:1;k<=n;k++){const x=a[0]+(b[0]-a[0])*k/n,z=a[1]+(b[1]-a[1])*k/n;o.push([x,z,brProf(x,z,r.br)])}}return o}
+function roadY(r,x,z){return r&&r.br?brProf(x,z,r.br):0}
+function freeY(o){let h=0;for(const k of new Set(BRS.map(B=>B.n)))h=Math.max(h,brProf(o.x,o.z,k));o.elev=h>.4&&(o.elev||h<BR_H-.6);return o.elev?h:0}
 // roads
-{const a={v:[],i:[]},b={v:[],i:[]},c={v:[],i:[]},y={v:[],i:[]},wl={v:[],i:[]};
+{const a={v:[],i:[]},b={v:[],i:[]},c={v:[],i:[]},y={v:[],i:[]},wl={v:[],i:[]},y2={v:[],i:[]};
+ const BW={v:[],i:[]};
+ // bridge: parapets on the deck, retaining walls on the ramps, and a concrete girder + piers over I-20
+ const brWalls=(P,w)=>{for(const sd of [-1,1]){for(let i=1;i<P.length;i++){const A=P[i-1],B=P[i];if(A[2]<.3&&B[2]<.3)continue;const dx=B[0]-A[0],dz=B[1]-A[1],l=Math.hypot(dx,dz)||1,nx=-dz/l*(w/2+.5)*sd,nz=dx/l*(w/2+.5)*sd;
+   const flat=A[2]>BR_H-.05&&B[2]>BR_H-.05,lo=flat?A[2]-1.3:0,lo2=flat?B[2]-1.3:0,b=BW.v.length/3;
+   BW.v.push(A[0]+nx,lo,A[1]+nz,B[0]+nx,lo2,B[1]+nz,A[0]+nx,A[2]+1.1,A[1]+nz,B[0]+nx,B[2]+1.1,B[1]+nz);BW.i.push(b,b+1,b+2,b+1,b+3,b+2,b,b+2,b+1,b+1,b+2,b+3)}}
+   for(const B of BRS){if(B.built||!P.some(q=>Math.hypot(q[0]-B.x,q[1]-B.z)<3))continue;B.built=1;for(const o of [-11,11]){const px=B.x+B.ux*o,pz=B.z+B.uz*o;const m=new THREE.Mesh(new THREE.BoxGeometry(1.2,BR_H-1.3,w*.8),M(0xa9a59c));m.position.set(px,(BR_H-1.3)/2,pz);m.rotation.y=Math.atan2(-B.uz,B.ux);scene.add(m)}
+     const g=new THREE.Mesh(new THREE.BoxGeometry(30,1.3,w+1),M(0x9b978f));g.position.set(B.x,BR_H-.6,B.z);g.rotation.y=Math.atan2(-B.uz,B.ux);g.castShadow=true;scene.add(g)}};
+ const offP=(p,o)=>p.map((q,i)=>{const A=p[Math.max(0,i-1)],B=p[Math.min(p.length-1,i+1)];let dx=B[0]-A[0],dz=B[1]-A[1];const l=Math.hypot(dx,dz)||1;return[q[0]-dz/l*o,q[1]+dx/l*o]});
+ const dash=(p,y0,acc)=>{let carry=0;for(let i=1;i<p.length;i++){const A=p[i-1],B=p[i],L=Math.hypot(B[0]-A[0],B[1]-A[1]);let d=carry;for(;d<L;d+=12){const e=Math.min(L,d+3);ribbon([[A[0]+(B[0]-A[0])*d/L,A[1]+(B[1]-A[1])*d/L],[A[0]+(B[0]-A[0])*e/L,A[1]+(B[1]-A[1])*e/L]],.18,y0,acc)}carry=d-L}};
  for(const r of G.roads){const w=roadW(r);
-   if(/motorway|trunk|primary/.test(r.k)){ribbon(r.p,w+1.2,.1,wl);ribbon(r.p,w,.16,a);ribbon(r.p,.35,.2,y)}
+   if(r.br){const P=elevP(r);ribbon(P,w+1,.09,wl);ribbon(P,w,.14,a);ribbon(P,.3,.18,y);brWalls(P,w);continue}
+   if(r.k=="motorway"){ribbon(r.p,w+4,.1,wl);ribbon(r.p,w,.16,a);for(const o of [-2.4,2.4])dash(offP(r.p,o),.2,y2);ribbon(offP(r.p,-w/2+.4),.22,.2,y);ribbon(offP(r.p,w/2-.4),.22,.2,y2)}
+   else if(r.k=="link"){ribbon(r.p,w+1,.09,wl);ribbon(r.p,w,.14,a)}
+   else if(/trunk|primary/.test(r.k)){ribbon(r.p,w+1.2,.1,wl);ribbon(r.p,w,.16,a);ribbon(r.p,.35,.2,y)}
    else if(/secondary|tertiary/.test(r.k)){ribbon(r.p,w+1,.09,wl);ribbon(r.p,w,.14,a);ribbon(r.p,.3,.18,y)}
    else if(r.k=="service")ribbon(r.p,w,.06,c);else ribbon(r.p,w,.12,b);}
- accMesh(wl,M(0xb5b5aa));accMesh(a,M(0x3a3d42));accMesh(b,M(0x4a4d52));accMesh(c,M(0x5b5e60));accMesh(y,M(0xe8c33a));}
+ accMesh(wl,M(0xb5b5aa));accMesh(a,M(0x3a3d42));accMesh(b,M(0x4a4d52));accMesh(c,M(0x5b5e60));accMesh(y,M(0xe8c33a));accMesh(y2,M(0xf2f2f2));accMesh(BW,M(0xa9a59c));}
 
 // rail
 const MAIN={n:"NS East End District",p:G.main&&G.main.length>1?G.main:(G.rails.find(r=>/East End/.test(r.n))||G.rails[0]).p};
@@ -306,7 +331,7 @@ const NODES=new Map();
 function node(id,p){if(!NODES.has(id))NODES.set(id,{id,x:p[0],z:p[1],adj:[],nb:new Set()});return NODES.get(id)}
 for(const r of G.roads){for(let i=0;i<r.id.length;i++)node(r.id[i],r.p[i]);
   for(let i=1;i<r.id.length;i++){const a=NODES.get(r.id[i-1]),b=NODES.get(r.id[i]);a.adj.push({to:b,r});a.nb.add(b);b.nb.add(a);if(!r.o)b.adj.push({to:a,r})}}
-const KW={motorway:8,trunk:7,primary:6,secondary:6,tertiary:3,residential:1.2,unclassified:1,service:.08,living_street:.5};
+const KW={link:5,motorway:8,trunk:7,primary:6,secondary:6,tertiary:3,residential:1.2,unclassified:1,service:.08,living_street:.5};
 const limOf=r=>(r.s||(r.k=="primary"?40:r.k=="secondary"?35:r.k=="service"?10:25))*MPH;
 function walk(start,prev,maxLen,cx,cz){cx??=start.x;cz??=start.z;const ids=[start];let cur=start,pv=prev,len=0;
   while(len<maxLen){let opts=cur.adj.filter(e=>e.to!==pv);if(!opts.length)break;
@@ -326,7 +351,7 @@ function nearestNode(x,z,f){const ci=Math.floor(x/NCS),cj=Math.floor(z/NCS);let 
   for(let r=0;r<12;r++){for(let i=ci-r;i<=ci+r;i++)for(let j=cj-r;j<=cj+r;j++){if(Math.max(Math.abs(i-ci),Math.abs(j-cj))!==r)continue;for(const n of NG.get(i+","+j)||[]){if(f&&!f(n))continue;const d=Math.hypot(n.x-x,n.z-z);if(d<bd){bd=d;b=n}}}
     if(b&&bd<r*NCS)break}
   if(!b)for(const n of NODES.values()){if(f&&!f(n))continue;const d=Math.hypot(n.x-x,n.z-z);if(d<bd){bd=d;b=n}}return b}
-const mainNode=n=>n.adj.some(e=>/primary|secondary|tertiary|trunk/.test(e.r.k));
+const mainNode=n=>n.adj.some(e=>/primary|secondary|tertiary|trunk|motorway|link/.test(e.r.k));
 const MAINN=[...NODES.values()].filter(mainNode),RESN=[...NODES.values()].filter(n=>n.adj.some(e=>e.r.k=="residential"));
 function pickSpawn(x,z,mn,mx,list){list??=MAINN;let best=null;for(let k=0;k<80;k++){const n=pick(list);const d=Math.hypot(n.x-x,n.z-z);if(d>=mn&&d<=mx)return n;if(!best||Math.abs(d-(mn+mx)/2)<Math.abs(Math.hypot(best.x-x,best.z-z)-(mn+mx)/2))best=n}return best}
 
@@ -546,8 +571,8 @@ function closeInc(I,txt="Call closed"){step(I,txt);(window.DONE=window.DONE||[])
 let unitN=0;const CALLS=["3-14","3-22","3-31","3-07","3-45","3-18","3-26","3-52"];
 // send an emergency vehicle to a spot (Code 3 = lights + siren)
 async function respond(I,kind,x,z,o={}){
-  const target=nearestNode(x,z,n=>n.adj.some(e=>e.r.k!="service"||o.service));
-  const start=(OPT.dispatcher&&(CALLS.includes(o.name)||MUTUAL.includes(o.name))&&zoneOf(o.name))||pickSpawn(x,z,o.min||300,750);
+  const target=o.target||nearestNode(x,z,n=>n.adj.some(e=>e.r.k!="service"||o.service));
+  const start=o.start||(OPT.dispatcher&&(CALLS.includes(o.name)||MUTUAL.includes(o.name))&&zoneOf(o.name))||pickSpawn(x,z,o.min||300,750);
   const path=dijkstra(start,target)||[start,target];
   const c=spawnCar(path,{type:kind,emerg:o.code3!==false,park:true,v:15});c.name=o.name||kind;c.code3=o.code3!==false;c.inc=I;I.units.push(c);
   c.parkLane=o.lane??3.6;
@@ -860,7 +885,7 @@ function carDyn(c){const dt=simT-(c._t??simT);c._t=simT;if(dt<=0||dt>.5){c._v=c.
   const acc=(c.v-(c._v??c.v))/dt;c._v=c.v;let dy=c.yaw-(c._y??c.yaw);dy=Math.atan2(Math.sin(dy),Math.cos(dy));c._y=c.yaw;
   bodyMove(c,dt,acc,dy/dt,c.flags.flee||c.flags.chase||c.code3,false)}
 function place(c){pose(c);
-  c.mesh.position.set(c.x,0,c.z);const ty=Math.atan2(-c.dz,c.dx);if(c.yaw==null)c.yaw=ty;let dy=ty-c.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));c.yaw+=dy*.3;let yaw=c.yaw;if(c.crashed&&!c.spun){c.spun=rand(-.35,.35)}if(c.spun)yaw+=c.spun;c.mesh.rotation.y=yaw;
+  c.mesh.position.set(c.x,roadY(c.R.rd[Math.max(0,c.seg-1)],c.x,c.z),c.z);const ty=Math.atan2(-c.dz,c.dx);if(c.yaw==null)c.yaw=ty;let dy=ty-c.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));c.yaw+=dy*.3;let yaw=c.yaw;if(c.crashed&&!c.spun){c.spun=rand(-.35,.35)}if(c.spun)yaw+=c.spun;c.mesh.rotation.y=yaw;
   const bar=c.mesh.userData.bar;if(bar){const on=c.code3||(c.park&&c.arrived&&c.inc&&!c.inc.done)||c.flags.parkBehind;const ph=Math.floor(simT*5)%2;bar[0].color.setHex(on&&ph?0xff2020:0x330000);bar[1].color.setHex(on&&!ph?(c.type=="sheriff"?0x2050ff:0xff2020):0x000033)}
   const L=c.mesh.userData.L;if(L){const brake=c.v<.5||c.lastV>c.v+.05;L.tl.color.setHex(c.hazard&&Math.floor(simT*2)%2?0xff8800:brake?0xff2020:0x8a0000);L.hl.color.setHex(OPT.night?0xffffff:0xd8d2c0)}c.lastV=c.v;carDyn(c)}
 
@@ -936,7 +961,7 @@ function status(){const act=incs.filter(i=>!i.done);const t=trains.filter(T=>T.L
   ${SIGXS()?`<div>Signal @ Veterans Mem Hwy: <b>${["Sweetwater green","Sweetwater yellow","all red","Hwy 78 green","Hwy 78 yellow","all red","TRACK CLEARANCE","preempt hold"][SIGXS().phase]}</b></div>`:""}
   <div style="color:#adbac7">Trains: ${t}</div>${holdTrains?'<div class="warn">Railroad holding all trains</div>':""}${youLine()}${focus?`<div style="color:#58a6ff">Focused on #${focus.n} ${focus.type} — <a href="#" onclick="setFocus(null);return false" style="color:#58a6ff">unfocus</a></div>`:""}`}
 let placing=null;
-const TOOLS=[["crash","💥 Crash"],["pursuit","🚨 Pursuit"],["dui","〰️ DUI"],["derail","🚂 Derail"],["robbery","💰 Robbery"],["speeder","🚓 Speeder stop"],["stalled","🚗 Stalled on tracks"],["gaterunner","⛔ Gate runner"],["malfunction","⚠ Gate malfunction"],["blocked","🛑 Train blocks crossing"],["pileup","💥💥 Pileup"],["tankerfire","🔥 Tanker fire"],["carfire","🔥 Car fire"],["sigout","⚡ Lights out"],["redlight","🚦 Red-light crash"],["stopsign","🛑 Stop sign down"],["flood","🌊 Flooded road"],["laneblock","🚗 Broken-down car"]];
+const TOOLS=[["crash","💥 Crash"],["pursuit","🚨 Pursuit"],["dui","〰️ DUI"],["derail","🚂 Derail"],["robbery","💰 Robbery"],["speeder","🚓 Speeder stop"],["stalled","🚗 Stalled on tracks"],["gaterunner","⛔ Gate runner"],["malfunction","⚠ Gate malfunction"],["blocked","🛑 Train blocks crossing"],["pileup","💥💥 Pileup"],["tankerfire","🔥 Tanker fire"],["carfire","🔥 Car fire"],["sigout","⚡ Lights out"],["i20","🛣️ I-20 wreck"],["redlight","🚦 Red-light crash"],["stopsign","🛑 Stop sign down"],["flood","🌊 Flooded road"],["laneblock","🚗 Broken-down car"]];
 $("tools").innerHTML=TOOLS.map(([k,l])=>`<button data-k="${k}">${l}</button>`).join("")+`<button data-t="w">🚆 Train ◀</button><button data-t="e">🚆 Train ▶</button><button data-home>🦅 Eagle view</button><button data-x="chaos" id="chaosBtn">🔥 CHAOS</button><button data-x="drive">🚔 Drive</button><button data-x="cam">📹 Cam</button><button data-x="mdt">💻 MDT</button>`;
 $("tools").onclick=e=>{const b=e.target.closest("button");if(!b)return;AC();if(b.dataset.x)return xBtn(b.dataset.x);
   if(b.dataset.k){document.body.classList.remove("sheet");placing=placing===b.dataset.k?null:b.dataset.k;[...$("tools").children].forEach(x=>x.classList.toggle("on",x.dataset.k===placing));$("tip").style.display=placing?"block":"none";$("tip").textContent=/stalled|gaterunner|malfunction|blocked/.test(placing||"")?"Click near a crossing":/derail/.test(placing||"")?"Click on the railroad":/sigout|redlight/.test(placing||"")?"Click near a traffic light":/stopsign/.test(placing||"")?"Click near a stop sign (Places tab lists them)":"Click a spot on a road"}
@@ -1049,11 +1074,11 @@ function updPlayer(dt){const k=KEYS,P=PL;
   P.slip=Math.abs(P.vx*-fz+P.vz*fx);if(P.slip>3)sp*=1-.5*dt;
   P.x+=P.vx*dt;P.z+=P.vz*dt;P.v=sp;P.dx=fx;P.dz=fz;
   // bump into other vehicles
-  for(const o of cars){if(o===P)continue;const dx=P.x-o.x,dz=P.z-o.z,al=dx*o.dx+dz*o.dz,lat=dx*-o.dz+dz*o.dx,lim=(o.len+P.len)/2*.92,pa=lim-Math.abs(al),pl=1.95-Math.abs(lat);
+  for(const o of cars){if(o===P||Math.abs(o.mesh.position.y-P.mesh.position.y)>2.5)continue;const dx=P.x-o.x,dz=P.z-o.z,al=dx*o.dx+dz*o.dz,lat=dx*-o.dz+dz*o.dx,lim=(o.len+P.len)/2*.92,pa=lim-Math.abs(al),pl=1.95-Math.abs(lat);
     if(pa>0&&pl>0){if(pl<pa){P.x+=-o.dz*Math.sign(lat||1)*pl;P.z+=o.dx*Math.sign(lat||1)*pl}else{P.x+=o.dx*Math.sign(al||1)*pa;P.z+=o.dz*Math.sign(al||1)*pa}
       if(Math.abs(P.v)>5)thud();P.v*=.3;P.vx*=.3;P.vz*=.3}}
   {const t=P.x,u=P.z;P.x=clamp(P.x,BND.x0,BND.x1);P.z=clamp(P.z,BND.z0,BND.z1);if(t!==P.x||u!==P.z)P.v=0}
-  P.mesh.position.set(P.x,0,P.z);P.mesh.rotation.y=Math.atan2(-fz,fx);{let dy=P.h-h0;bodyMove(P,dt,(P.v-v0)/Math.max(dt,1e-3),-dy/Math.max(dt,1e-3),false,P.slip>2.6)}
+  P.mesh.position.set(P.x,freeY(P),P.z);P.mesh.rotation.y=Math.atan2(-fz,fx);{let dy=P.h-h0;bodyMove(P,dt,(P.v-v0)/Math.max(dt,1e-3),-dy/Math.max(dt,1e-3),false,P.slip>2.6)}
   const bar=P.mesh.userData.bar,ph=Math.floor(simT*5)%2;bar[0].color.setHex(P.code3&&ph?0xff2020:0x330000);bar[1].color.setHex(P.code3&&!ph?0x2050ff:0x000033);
   const L=P.mesh.userData.L;L.tl.color.setHex(brk||k[" "]?0xff2020:0x8a0000);L.hl.color.setHex(OPT.night?0xffffff:0xd8d2c0);glow(P);
   // arriving at calls
@@ -1313,7 +1338,7 @@ function chaosTick(dt){updateFires(dt);const rp=trains.find(T=>T.replay);if(rp)f
   if(!OPT.chaos||rp)return;chaosT-=dt;if(chaosT>0)return;chaosT=rand(5,13);
   const act=incs.filter(i=>!i.done);if(act.length>=12)return;
   const cx=controls.target.x,cz=controls.target.z;if(!chaosNodes||Math.hypot(cx-chaosAt[0],cz-chaosAt[1])>300){chaosAt=[cx,cz];chaosNodes=[...NODES.values()].filter(n=>Math.hypot(n.x-cx,n.z-cz)<900&&mainNode(n))}
-  const pool=["crash","crash","robbery","robbery","pursuit","pursuit","dui","speeder","pileup","pileup","tankerfire","carfire","carfire","carfire","sigout","redlight","redlight","stopsign","laneblock","laneblock"];if(OPT.rain)pool.push("flood","flood");
+  const pool=["crash","crash","robbery","robbery","pursuit","pursuit","dui","speeder","pileup","pileup","tankerfire","carfire","carfire","carfire","sigout","redlight","redlight","stopsign","laneblock","laneblock","i20"];if(OPT.rain)pool.push("flood","flood");
   if(!act.some(i=>i.xk))pool.push("stalled","gaterunner","malfunction","derail");
   const k=pick(pool),n=pick(chaosNodes.length?chaosNodes:[...NODES.values()].filter(mainNode));
   try{const pr=INC[k](n.x,n.z);if(["stalled","gaterunner","malfunction","derail"].includes(k)&&incs[0])incs[0].xk=true;pr&&pr.catch&&pr.catch(e=>console.warn("chaos",k,e))}catch(e){console.warn("chaos",k,e)}}
@@ -1517,7 +1542,38 @@ Object.assign(INC,{
      for(let k=1;k<=30;k++){c.lateral=l0+(l1-l0)*k/30;f1.g.position.x=c.x-c.dx*3;f1.g.position.z=c.z-c.dz*3;await wait(.25)}rmFig(f1);step(I,"Car's on the shoulder, lane open");await wait(20);
      const t=await respond(I,"tow",c.x,c.z,{name:"Wrecker",code3:false,lane:2});await wait(12);removeCar(c);leave(t)}
    else{const t=await respond(I,"tow",c.x,c.z,{name:"Wrecker",lane:2});step(I,"Wrecker hooks it up");await wait(14);removeCar(c);t.towing=true;leave(t)}
-   OPT.traffic=prev;step(I,"Traffic moving again");U(I,d,"Lane's clear, 10-8");leave(d);closeInc(I)}
+   OPT.traffic=prev;step(I,"Traffic moving again");U(I,d,"Lane's clear, 10-8");leave(d);closeInc(I)},
+ // I-20 wreck: GSP works interstate crashes in Douglas County; DCSO + fire/EMS assist, GDOT HERO sets up the lane closure
+ async i20(x,z){let best=null;for(const r of G.roads){if(r.k!="motorway")continue;for(const q of r.p){const d=Math.hypot(q[0]-x,q[1]-z);if(!best||d<best.d)best={d,x:q[0],z:q[1]}}}if(!best)return;x=best.x;z=best.z;
+   const ids=routeThrough(x,z,320,600);if(ids.length<3)return;const R=mkRoute(ids);const sc=sOfPoint(R,x,z),pc=at(R,sc,1),dir=pc.dx>0?"Eastbound":"Westbound";
+   const lead=spawnCar(ids,{s:Math.max(0,sc-60),v:26,type:pick(["sedan","suv","pickup"])});lead.flags.brakeAt=sc;
+   const tail=spawnCar(ids,{s:Math.max(0,sc-150),v:31,type:pick(["sedan","suv","semi","pickup"])});tail.keep=true;tail.flags.distracted=true;tail.lane=lead.lane;tail.lateral=lead.lane;
+   const I=newInc("I-20 wreck",x,z);I.follow=tail;step(I,"Traffic flowing at 70 on I-20…");
+   await until(()=>tail.crashed||!cars.includes(tail),90);lead.crashed=tail.crashed=true;lead.hazard=tail.hazard=true;
+   const sev=Math.random()<.4;I.x=tail.x;I.z=tail.z;smoke(tail.x,tail.z);debris(tail.x,tail.z);if(sev){debris(lead.x,lead.z);tail.spun=.9}
+   I.title=`I-20 ${dir} wreck — Lithia Springs`;
+   step(I,"High-speed rear-end on I-20");radio(I,"Caller","civ",`Wreck on I-20 ${dir.toLowerCase()} near Lithia Springs, it's bad, cars are blocking the lanes${sev?", one guy's not moving":""}`,"civ");
+   const up=ids[0],tgt=ids.filter(n=>sOfPoint(R,n.x,n.z)<sOfPoint(R,I.x,I.z)-12).pop()||ids[1];
+   // units that can't get through the backup get waved up the shoulder after a while
+   const go=async(kind,name,lane,code3)=>{const c=await soon(respond(I,kind,tgt.x,tgt.z,{name,start:up,target:tgt,lane,code3}),100);if(c)return c;
+     const u=I.units.find(q=>q.name===name&&cars.includes(q));if(!u)return null;const R2=mkRoute(ids);u.R=R2;u.seg=1;u.s=Math.max(0,sOfPoint(R2,I.x,I.z)-30-Math.random()*25);u.v=0;u.park=true;u.arrived=true;u.parkLane=lane;return u};
+   const trooper=pick(MUTUAL.filter(n=>/GSP/.test(n)))||"GSP 1-7";
+   D(I,`Douglas County to State Patrol, wreck I-20 ${dir}, Lithia Springs area${sev?", injuries reported":""}`);step(I,`Trooper ${trooper} + DCSO + Fire/EMS dispatched`);
+   const u=await assign(I);const pd=go("sheriff",u,8.2),eng=go("engine","Engine 5",7.5),med=go("medic","Medic 5",8.2);
+   await wait(6);const pt=go("sheriff",trooper,8.6);radio(I,trooper,"d3","GSP copies, I'm en route","unit");
+   const d=await pd;if(!d){closeInc(I,"Units couldn't reach the scene");return}U(I,d,`On scene, ${dir.toLowerCase()} lanes are blocked, I'm shutting down the right lanes`);step(I,"Deputy blocking lanes upstream, lights on");I.follow=d;
+   await eng;radio(I,"Engine 5","fire","Engine 5 on scene, two vehicles, checking for leaks","unit");step(I,"Fire checking for fuel leaks + patients");
+   await med;radio(I,"Medic 5","fire",sev?"Medic 5, one patient priority 1, we're loading now":"Medic 5, minor injuries, one refusal","unit");step(I,sev?"Critical patient — EMS transporting":"EMS treating minor injuries");
+   if(sev){await wait(8);radio(I,"Medic 5","fire","Medic 5 transporting to Wellstar Douglas, emergency traffic","unit");const m=I.units.find(q=>q.type=="medic");m&&leave(m)}
+   const tr=(await pt)||d;U(I,tr,"I'm on scene, I'll take the report");step(I,`Trooper ${trooper} working the crash`);I.follow=tr;
+   const hero=await go("tow","GDOT HERO 47",8.8,false);radio(I,"HERO 47","unit","HERO 47 on scene, setting up the lane closure behind you","unit");
+   const cones=[];for(let k=0;k<7;k++){const s0=sOfPoint(R,I.x,I.z)-25-k*9,p=at(R,Math.max(0,s0),1);const m=new THREE.Mesh(new THREE.ConeGeometry(.25,.7,8),M(0xff6a00));m.position.set(p.x-p.dz*(2+k*.55),.35,p.z+p.dx*(2+k*.55));scene.add(m);cones.push(m)}
+   step(I,"HERO truck + arrow board, lanes coned off");await wait(25);step(I,"Trooper measuring + photos, statements");await wait(30);
+   U(I,tr,`I'll need two wreckers${sev?", and notify the SRT":""}`);step(I,"Wreckers en route");
+   const w1=await go("tow","Wrecker",2,false);await wait(14);removeCar(tail);if(w1){w1.towing=true;bye(w1)}
+   const w2=await go("tow","Wrecker 2",2,false);await wait(12);removeCar(lead);if(w2){w2.towing=true;bye(w2)}
+   for(const m of cones)scene.remove(m);step(I,"All lanes reopened");radio(I,"HERO 47","unit","All lanes open, HERO 47 clear","unit");
+   for(const q of I.units)if(cars.includes(q)&&q.inc===I&&q.type!="tow")leave(q);bye(hero);closeInc(I)}
 });
 
 function extraTick(rdt){if(PL)updPlayer(rdt);updHeli(rdt*speed);camOverlay();hud()}
