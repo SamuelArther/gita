@@ -123,7 +123,7 @@ body.chaos #status .big{color:#ff5a36}
 <script src="orbit.js"></script>
 <script>window.MAPID=/[?&#]map=dobbins/.test(location.search+location.hash)?"dobbins":/[?&#]map=(ryy|kryy|cobb)/.test(location.search+location.hash)?"ryy":"lithia";
 for(const f of MAPID=="dobbins"?["geo_dob.js","bldg_dob.js","stores_dob.js","fra_dob.js"]:MAPID=="ryy"?["geo_ryy.js","bldg_ryy.js","stores_ryy.js","fra_ryy.js"]:["geo.js","hwy.js","bldg.js","stores.js","fra.js","north.js"])document.write('<script src="'+f+'"><\/script>')</script>
-<script src="tts.js"></script>
+
 <script>
 "use strict";
 // ---------- which map: Lithia Springs (default) or Dobbins ARB / Marietta (?map=dobbins) ----------
@@ -144,7 +144,9 @@ const rand=(a,b)=>a+Math.random()*(b-a), pick=a=>a[Math.random()*a.length|0], cl
 const MPH=0.44704;
 let simT=0, speed=1, CLOCK0=13*3600;
 const setHour=h=>{CLOCK0=Math.round(h*3600-simT)};
-const _vol=JSON.parse(localStorage.getItem("xsimVol")||"[0.35,0.6]");const OPT={rvol:_vol[0],svol:_vol[1],traffic:"normal",trains:"normal",night:false,rain:false,randomInc:false,special:true,sfx:true,voice:true,fx:true,labels:true,hydro:true};
+function LSget(k,d,ok=()=>true){try{const v=JSON.parse(localStorage.getItem(k));return v!=null&&ok(v)?v:d}catch(e){return d}}
+function LSset(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+const _vol=LSget("xsimVol",[0.35,0.6],v=>Array.isArray(v)&&v.length==2&&v.every(n=>typeof n=="number"&&n>=0&&n<=1));const OPT={rvol:_vol[0],svol:_vol[1],traffic:"normal",trains:"normal",night:false,rain:false,randomInc:false,special:true,sfx:true,voice:true,fx:true,labels:true,hydro:true};
 
 // =====================================================================
 //  three.js scene
@@ -595,7 +597,7 @@ function leave(c){c.code3=false;c.emerg=false;c.park=false;c.arrived=false;const
 const VOICES_DEF={dispatch:{variant:"f2",pitch:52,speed:178,name:"Dispatch (Douglas Co. 911)"},
   d0:{variant:"m1",pitch:38,speed:172,name:"Deputy voice A"},d1:{variant:"m3",pitch:46,speed:182,name:"Deputy voice B"},d2:{variant:"m6",pitch:34,speed:168,name:"Deputy voice C"},d3:{variant:"f4",pitch:50,speed:180,name:"Deputy voice D"},
   rr:{variant:"m2",pitch:40,speed:165,name:"NS railroad dispatcher"},eng:{variant:"croak",pitch:42,speed:160,name:"Train engineer"},fire:{variant:"m4",pitch:36,speed:170,name:"Fire / EMS"},civ:{variant:"f5",pitch:58,speed:185,name:"911 caller"}};
-let VOICES=JSON.parse(localStorage.getItem("xsimVoices")||"null")||structuredClone(VOICES_DEF);
+let VOICES=LSget("xsimVoices",null,v=>typeof v=="object"&&v.dispatch)||structuredClone(VOICES_DEF);
 for(const k in VOICES_DEF)VOICES[k]??=structuredClone(VOICES_DEF[k]);
 const VARIANTS=["m1","m2","m3","m4","m5","m6","m7","f1","f2","f3","f4","f5","croak","klatt","klatt2","klatt3","whisper"];
 const rq=[];let rBusy=false;
@@ -604,8 +606,9 @@ function radio(I,who,voice,text,cls){who=FX(who);text=FX(text);
   if(focus&&I!==focus)el.classList.add("dim");const R=$("radio");R.appendChild(el);if(R.children.length>200)R.firstChild.remove();R.scrollTop=1e9;
   if(I){I.log=I.log||[];I.log.push(el.textContent)}
   if(!OPT.voice)return;if(focus&&I!==focus)return;rq.push({text:text.replace(/(\d)-(\d)/g,"$1 $2").replace(/10-(\d+)/g,"ten $1"),voice,cls});if(rq.length>5)rq.splice(0,rq.length-3);pumpRadio()}
+let TTS_P=null;const loadTTS=()=>TTS_P||(TTS_P=new Promise(r=>{const s=document.createElement("script");s.src="tts.js";s.onload=r;s.onerror=r;document.head.appendChild(s)}));
 async function pumpRadio(){if(rBusy||!rq.length)return;rBusy=true;const m=rq.shift();
-  try{const a=AC();const V=VOICES[m.voice]||VOICES.dispatch;
+  try{if(!window.meSpeak)await loadTTS();if(!window.meSpeak)throw 0;const a=AC();const V=VOICES[m.voice]||VOICES.dispatch;
     const arr=meSpeak.speak(m.text,{rawdata:"array",variant:V.variant,pitch:V.pitch,speed:V.speed,voice:"en/en-us"});
     const buf=await a.decodeAudioData(new Uint8Array(arr).buffer);
     const src=a.createBufferSource();src.buffer=buf;let node=src;
@@ -1005,7 +1008,7 @@ function drawTab(){[...$("tabs").children].forEach(b=>b.classList.toggle("on",b.
      ${ck("night","Night")}${ck("nightShift","Night shift (more DUIs + random calls)")}${ck("rain","Rain")}${OPT.rain?ck("hydro","↳ Hydroplaning (cars can spin out)"):""}${ck("special","School buses + hazmat trucks")}${ck("randomInc","Random incidents (off = it's fine mode)")}<div class="row"><label for="o_chaosT"><b style="color:#ff5a36">🔥 CHAOS MODE</b> — calls nonstop, pileups, fires, everything</label><input type="checkbox" id="o_chaosT" ${OPT.chaos?"checked":""}></div>
      <h4>Sound</h4><div class="row"><label>Radio volume</label><input type="range" min="0" max="100" value="${OPT.rvol*100}" data-o="rvol"></div><div class="row"><label>Bells/horns/sirens volume</label><input type="range" min="0" max="100" value="${OPT.svol*100}" data-o="svol"></div>${ck("sfx","Bells / horns / sirens")}${ck("voice","Radio voices")}${ck("fx","Radio static effect")}
      <h4>View</h4>${ck("labels","Street labels")}`;
-    T.onchange=e=>{const k=e.target.dataset.o;if(e.target.id=="o_chaosT"){AC();setChaos(e.target.checked);return}if(e.target.id=="spd"){speed=+e.target.value;return}if(!k)return;if(e.target.type=="range"){OPT[k]=e.target.value/100;if(sfxBus)sfxBus.gain.value=OPT.svol;localStorage.setItem("xsimVol",JSON.stringify([OPT.rvol,OPT.svol]));return}OPT[k]=e.target.type=="checkbox"?e.target.checked:e.target.value;applyEnv();if(k=="rain"||k=="nightShift")drawTab()}}
+    T.onchange=e=>{const k=e.target.dataset.o;if(e.target.id=="o_chaosT"){AC();setChaos(e.target.checked);return}if(e.target.id=="spd"){speed=+e.target.value;return}if(!k)return;if(e.target.type=="range"){OPT[k]=e.target.value/100;if(sfxBus)sfxBus.gain.value=OPT.svol;LSset("xsimVol",[OPT.rvol,OPT.svol]);return}OPT[k]=e.target.type=="checkbox"?e.target.checked:e.target.value;applyEnv();if(k=="rain"||k=="nightShift")drawTab()}}
   else if(tab=="rules"){T.innerHTML=`<h4>Happening now</h4>${ruleFeed.slice(0,4).map(f=>`<div class="rule flash"><b>${RULES[f.k][0]}</b>${clockAt(f.t)}</div>`).join("")||'<div style="color:#7d8590">—</div>'}
      <h4>Rules at this crossing</h4>${Object.values(RULES).map(r=>`<div class="rule"><b>${r[0]}</b>${r[1]}</div>`).join("")}
      <div style="color:#7d8590;font-size:11px;margin-top:8px">Real Georgia laws, summarized. Police radio codes vary by agency, so the ones here are approximate.</div>`}
@@ -1013,9 +1016,9 @@ function drawTab(){[...$("tabs").children].forEach(b=>b.classList.toggle("on",b.
      <div class="row"><label>Voice</label><select data-vk="${k}" data-f="variant">${VARIANTS.map(x=>`<option ${x==v.variant?"selected":""}>${x}</option>`).join("")}</select></div>
      <div class="row"><label>Pitch ${v.pitch}</label><input type="range" min="0" max="99" value="${v.pitch}" data-vk="${k}" data-f="pitch"></div>
      <div class="row"><label>Speed ${v.speed}</label><input type="range" min="110" max="260" value="${v.speed}" data-vk="${k}" data-f="speed"></div></div>`).join("")+`<button id="vreset">Reset voices</button>`;
-    T.onchange=e=>{const k=e.target.dataset.vk;if(!k)return;const f=e.target.dataset.f;VOICES[k][f]=f=="variant"?e.target.value:+e.target.value;localStorage.setItem("xsimVoices",JSON.stringify(VOICES));drawTab()};
+    T.onchange=e=>{const k=e.target.dataset.vk;if(!k)return;const f=e.target.dataset.f;VOICES[k][f]=f=="variant"?e.target.value:+e.target.value;LSset("xsimVoices",VOICES);drawTab()};
     T.onclick=e=>{if(e.target.dataset.test){AC();const k=e.target.dataset.test;rq.length=0;radio(null,VOICES[k].name,k,k=="dispatch"?"Three fourteen, respond to Sweetwater Road at the tracks":k=="rr"?"All trains, East End District, stop and hold":k=="eng"?"Emergency, emergency, we're in emergency":k=="civ"?"There's a car stuck on the railroad tracks":"Ten four, en route","unit")}
-      if(e.target.id=="vreset"){VOICES=structuredClone(VOICES_DEF);localStorage.removeItem("xsimVoices");drawTab()}}}}
+      if(e.target.id=="vreset"){VOICES=structuredClone(VOICES_DEF);(()=>{try{localStorage.removeItem("xsimVoices")}catch(e){}})();drawTab()}}}}
 const clockAt=t=>{const s=(CLOCK0+t)%86400;return " — "+String(s/3600|0).padStart(2,"0")+":"+String(s/60%60|0).padStart(2,"0")};
 setInterval(()=>{if(tab=="calls"||tab=="rules"||tab=="dispatch")uiDirty=true},1000);
 
@@ -1756,7 +1759,7 @@ if(location.hash=="#test2"||location.hash=="#test3"){OPT.rain=location.hash=="#t
 //  go
 // =====================================================================
 for(const L of LINES){const r=railProject(XS.x,XS.z,L);L.tgt=r.s;L.dist=r.d}TGT_RS=XS.rs;applyEnv();for(let i=0;i<40;i++){const c=newTrafficCar();if(c){c.s=rand(0,c.R.len*.7);pose(c);if(cars.some(o=>o!==c&&Math.hypot(o.x-c.x,o.z-c.z)<9))removeCar(c);else place(c)}}
-$("loading").remove();{const v=OPT.voice;OPT.voice=false;radio(null,"Dispatch","dispatch","Douglas County, all units, 13 hundred hours, all quiet","disp");OPT.voice=v}
+$("loading").remove();setTimeout(loadTTS,1500);{const v=OPT.voice;OPT.voice=false;radio(null,"Dispatch","dispatch","Douglas County, all units, 13 hundred hours, all quiet","disp");OPT.voice=v}
 requestAnimationFrame(tick);
 if(location.hash=="#shot"){const T=spawnTrain(1,{cars:40});T.head=XS.rs+30;T.v=0;T.vmax=0;controls.target.set(0,0,0);camera.position.set(45,38,70);for(let k=0;k<400;k++)simStep(.05)}
 if(location.hash=="#test"){setInterval(()=>{for(let k=0;k<20;k++)simStep(.05)},20);setTimeout(()=>{INC.crash(30,-80);INC.derail(-150,25);INC.robbery(60,40);INC.speeder(-30,-150);INC.stalled(0,0);INC.malfunction(-320,40);INC.gaterunner(0,0);INC.blocked(0,0);spawnTrain(1)},500);
