@@ -121,18 +121,21 @@ body.chaos #status .big{color:#ff5a36}
 <script>window.ERRS=[];addEventListener("error",e=>ERRS.push(e.message+" @"+e.lineno));addEventListener("unhandledrejection",e=>ERRS.push("rej "+(e.reason&&e.reason.stack||e.reason)))</script>
 <script src="three.min.js"></script>
 <script src="orbit.js"></script>
-<script>window.MAPID=/[?&#]map=dobbins/.test(location.search+location.hash)?"dobbins":"lithia";
-for(const f of MAPID=="dobbins"?["geo_dob.js","bldg_dob.js","stores_dob.js","fra_dob.js"]:["geo.js","hwy.js","bldg.js","stores.js","fra.js","north.js"])document.write('<script src="'+f+'"><\/script>')</script>
+<script>window.MAPID=/[?&#]map=dobbins/.test(location.search+location.hash)?"dobbins":/[?&#]map=(ryy|kryy|cobb)/.test(location.search+location.hash)?"ryy":"lithia";
+for(const f of MAPID=="dobbins"?["geo_dob.js","bldg_dob.js","stores_dob.js","fra_dob.js"]:MAPID=="ryy"?["geo_ryy.js","bldg_ryy.js","stores_ryy.js","fra_ryy.js"]:["geo.js","hwy.js","bldg.js","stores.js","fra.js","north.js"])document.write('<script src="'+f+'"><\/script>')</script>
 <script src="tts.js"></script>
 <script>
 "use strict";
 // ---------- which map: Lithia Springs (default) or Dobbins ARB / Marietta (?map=dobbins) ----------
-const DOB=MAPID=="dobbins";
-const MP=DOB?{town:"Marietta",county:"Cobb County",agency:"Cobb County Police",hosp:"Wellstar Kennestone",rr:"CSX",hwy:"I-75",home:"340378V",l1:/Atlanta Terminal/,l1n:"CSX Atlanta Terminal Subdivision",l2:null,mdt:"COBB PD MOBILE DATA TERMINAL"}
+const DOB=MAPID=="dobbins",RYY=MAPID=="ryy",OTHER=MAPID!="lithia";
+const MP=DOB?{town:"Marietta",county:"Cobb County",agency:"Cobb County Police",hosp:"Wellstar Kennestone",rr:"CSX",hwy:"I-75",home:"340378V",l1:/Atlanta Terminal/,l1n:"CSX Atlanta Terminal Subdivision",l2:null,mdt:"COBB PD MOBILE DATA TERMINAL",
+  air:1,mil:1,tower:"Dobbins Tower",rwy:["11","29"],rwyS:"one one two niner",rwyN:"RWY 11/29",baseName:"Dobbins perimeter",calls:["Herky 21","Herky 33","Herky 45","Reach 512","Herky 17"]}
+ :RYY?{town:"Kennesaw",county:"Cobb County",agency:"Cobb County Police",hosp:"Wellstar Kennestone",rr:"CSX",hwy:"I-75",home:"340408K",l1:/W&A/,l1n:"CSX W&A Subdivision",l2:null,mdt:"COBB PD MOBILE DATA TERMINAL",
+  air:1,mil:0,tower:"McCollum Tower",rwy:["9","27"],rwyS:"niner two seven",rwyN:"RWY 9/27",baseName:"airport fence",calls:["Cessna 4-7-Kilo","Citation 2-1-Charlie","Skyhawk 8-2-Mike","Learjet 6-0-Papa","Cirrus 3-1-Tango"]}
  :{town:"Lithia Springs",county:"Douglas County",agency:"Douglas County Sheriff",hosp:"Wellstar Douglas",rr:"NS",hwy:"I-20",home:"726570V",l1:/East End/,l1n:"NS East End District",l2:/Atlanta North/,mdt:"DCSO MOBILE DATA TERMINAL"};
 const XSN=()=>{try{return XS.name||"the crossing"}catch(e){return "the crossing"}};
-function FX(t){if(!DOB||typeof t!="string")return t;return t.replace(/Douglas County Sheriff/g,"Cobb County Police").replace(/Douglas County Roads|Douglas Co\. Roads/g,"Cobb DOT").replace(/Wellstar Douglas/g,"Wellstar Kennestone").replace(/Douglas Co\./g,"Cobb Co.").replace(/Douglas County/g,"Cobb County").replace(/Lithia Springs/g,"Marietta").replace(/I-20/g,"I-75").replace(/\bNS Dispatch\b/g,"CSX Dispatch").replace(/Sweetwater Road|Sweetwater Rd|Sweetwater/g,XSN()).replace(/East End District/g,"Atlanta Terminal Sub").replace(/the Veterans Memorial Hwy light|Veterans Memorial Hwy|Veterans Mem Hwy/g,"the nearest light").replace(/Hwy 78/g,"cross street")}
-if(DOB){document.title="gita — Dobbins ARB / Marietta";const L=document.querySelector("#loading div:last-child");if(L)L.textContent="Marietta, GA — Dobbins Air Reserve Base";const m=document.querySelector("#mdt .mh span");if(m)m.textContent=MP.mdt}
+function FX(t){if(!OTHER||typeof t!="string")return t;if(RYY)t=t.replace(/\bSF (\d)/g,"Cobb 4-1$1").replace(/K-9 1/g,"Cobb K-9").replace(/Security Forces/g,"Cobb Police").replace(/Base Defense Ops/g,"Airport Operations").replace(/Dobbins Tower/g,MP.tower).replace(/\bOSI \+ /g,"FAA + ").replace(/18 U\.S\.C\. 1382/g,"OCGA 16-7-21").replace(/a military installation/g,"airport property").replace(/\bSF\b/g,"Police").replace(/Dobbins/g,"the airport");return t.replace(/Douglas County Sheriff/g,"Cobb County Police").replace(/Douglas County Roads|Douglas Co\. Roads/g,"Cobb DOT").replace(/Wellstar Douglas/g,"Wellstar Kennestone").replace(/Douglas Co\./g,"Cobb Co.").replace(/Douglas County/g,"Cobb County").replace(/Lithia Springs/g,MP.town).replace(/I-20/g,"I-75").replace(/\bNS Dispatch\b/g,"CSX Dispatch").replace(/Sweetwater Road|Sweetwater Rd|Sweetwater/g,XSN()).replace(/East End District/g,"Atlanta Terminal Sub").replace(/the Veterans Memorial Hwy light|Veterans Memorial Hwy|Veterans Mem Hwy/g,"the nearest light").replace(/Hwy 78/g,"cross street")}
+if(OTHER){document.title=DOB?"gita — Dobbins ARB / Marietta":"gita — Cobb County Intl / Kennesaw";const L=document.querySelector("#loading div:last-child");if(L)L.textContent=DOB?"Marietta, GA — Dobbins Air Reserve Base":"Kennesaw, GA — Cobb County International Airport (KRYY)";const m=document.querySelector("#mdt .mh span");if(m)m.textContent=MP.mdt}
 // =====================================================================
 //  basics
 // =====================================================================
@@ -964,12 +967,12 @@ function applyEnv(){if(winMat)winMat.emissive.setHex(OPT.night?0xffffff:0x000000
 function clock(){const s=(CLOCK0+simT)%86400;return `${String(s/3600|0).padStart(2,"0")}:${String(s/60%60|0).padStart(2,"0")}:${String(s%60|0).padStart(2,"0")}`}
 function status(){const act=incs.filter(i=>!i.done);const t=trains.filter(T=>T.L===XS.L).map(T=>{const d=(XS.rs-T.head)*T.dir;return `${T.id} ${Math.round(T.v/MPH)} mph ${d>0?Math.round(d)+" m out":"passing"}`}).join("<br>")||"none nearby";
   $("status").innerHTML=`<div class="big">${act.length?`<span class="warn">⚠ ${act.length} active call${act.length>1?"s":""}${act.some(i=>i.pending)?` (${act.filter(i=>i.pending).length} waiting)`:""}</span>`:`<span class="ok">✔ All quiet — it's fine</span>`}</div>
-  <div>${DOB?XSN():"S Sweetwater Rd"} · ${MP.rr} crossing <b>${XS.id}</b> · ${MP.town}, GA</div><div style="color:#7d8590">${clock()} · ${MP.agency} · speed ${speed}x</div>
+  <div>${OTHER?XSN():"S Sweetwater Rd"} · ${MP.rr} crossing <b>${XS.id}</b> · ${MP.town}, GA</div><div style="color:#7d8590">${clock()} · ${MP.agency} · speed ${speed}x</div>
   <div style="margin-top:4px">Gates: <b style="color:${XS.gate<1.5?"#f85149":"#3fb950"}">${XS.gate<.05?"DOWN":XS.gate<1.55?"MOVING":"UP"}</b>${XS.lightT>0?" · lights flashing · bell":""}${XS.forced?" · <span class='warn'>forced</span>":""}</div>
-  ${SIGXS()?`<div>Signal @ ${DOB?"crossing light":"Veterans Mem Hwy"}: <b>${(DOB?["main green","main yellow","all red","cross green","cross yellow","all red","TRACK CLEARANCE","preempt hold"]:["Sweetwater green","Sweetwater yellow","all red","Hwy 78 green","Hwy 78 yellow","all red","TRACK CLEARANCE","preempt hold"])[SIGXS().phase]}</b></div>`:""}
+  ${SIGXS()?`<div>Signal @ ${OTHER?"crossing light":"Veterans Mem Hwy"}: <b>${(OTHER?["main green","main yellow","all red","cross green","cross yellow","all red","TRACK CLEARANCE","preempt hold"]:["Sweetwater green","Sweetwater yellow","all red","Hwy 78 green","Hwy 78 yellow","all red","TRACK CLEARANCE","preempt hold"])[SIGXS().phase]}</b></div>`:""}
   <div style="color:#adbac7">Trains: ${t}</div>${holdTrains?'<div class="warn">Railroad holding all trains</div>':""}${youLine()}${focus?`<div style="color:#58a6ff">Focused on #${focus.n} ${focus.type} — <a href="#" onclick="setFocus(null);return false" style="color:#58a6ff">unfocus</a></div>`:""}`}
 let placing=null;
-const TOOLS=[["crash","💥 Crash"],["pursuit","🚨 Pursuit"],["dui","〰️ DUI"],["derail","🚂 Derail"],["robbery","💰 Robbery"],["speeder","🚓 Speeder stop"],["stalled","🚗 Stalled on tracks"],["gaterunner","⛔ Gate runner"],["malfunction","⚠ Gate malfunction"],["blocked","🛑 Train blocks crossing"],["pileup","💥💥 Pileup"],["tankerfire","🔥 Tanker fire"],["carfire","🔥 Car fire"],["sigout","⚡ Lights out"],["i20","🛣️ "+MP.hwy+" wreck"],...(DOB?[["basegate","🚧 Base gate runner"],["fence","🪜 Fence jumper"],["runway","✈️ Runway intruder"]]:[]),["redlight","🚦 Red-light crash"],["stopsign","🛑 Stop sign down"],["flood","🌊 Flooded road"],["laneblock","🚗 Broken-down car"]];
+const TOOLS=[["crash","💥 Crash"],["pursuit","🚨 Pursuit"],["dui","〰️ DUI"],["derail","🚂 Derail"],["robbery","💰 Robbery"],["speeder","🚓 Speeder stop"],["stalled","🚗 Stalled on tracks"],["gaterunner","⛔ Gate runner"],["malfunction","⚠ Gate malfunction"],["blocked","🛑 Train blocks crossing"],["pileup","💥💥 Pileup"],["tankerfire","🔥 Tanker fire"],["carfire","🔥 Car fire"],["sigout","⚡ Lights out"],["i20","🛣️ "+MP.hwy+" wreck"],...(MP.air?[["basegate",MP.mil?"🚧 Base gate runner":"🚧 Airport gate runner"],["fence","🪜 Fence jumper"],["runway","✈️ Runway intruder"]]:[]),["redlight","🚦 Red-light crash"],["stopsign","🛑 Stop sign down"],["flood","🌊 Flooded road"],["laneblock","🚗 Broken-down car"]];
 $("tools").innerHTML=TOOLS.map(([k,l])=>`<button data-k="${k}">${l}</button>`).join("")+`<button data-t="w">🚆 Train ◀</button><button data-t="e">🚆 Train ▶</button><button data-home>🦅 Eagle view</button><button data-x="chaos" id="chaosBtn">🔥 CHAOS</button><button data-x="drive">🚔 Drive</button><button data-x="cam">📹 Cam</button><button data-x="mdt">💻 MDT</button>`;
 $("tools").onclick=e=>{const b=e.target.closest("button");if(!b)return;AC();if(b.dataset.x)return xBtn(b.dataset.x);
   if(b.dataset.k){document.body.classList.remove("sheet");placing=placing===b.dataset.k?null:b.dataset.k;[...$("tools").children].forEach(x=>x.classList.toggle("on",x.dataset.k===placing));$("tip").style.display=placing?"block":"none";$("tip").textContent=/stalled|gaterunner|malfunction|blocked/.test(placing||"")?"Click near a crossing":/derail/.test(placing||"")?"Click on the railroad":/sigout|redlight/.test(placing||"")?"Click near a traffic light":/stopsign/.test(placing||"")?"Click near a stop sign (Places tab lists them)":"Click a spot on a road"}
@@ -1346,7 +1349,7 @@ function chaosTick(dt){updateFires(dt);const rp=trains.find(T=>T.replay);if(rp)f
   if(!OPT.chaos||rp)return;chaosT-=dt;if(chaosT>0)return;chaosT=rand(5,13);
   const act=incs.filter(i=>!i.done);if(act.length>=12)return;
   const cx=controls.target.x,cz=controls.target.z;if(!chaosNodes||Math.hypot(cx-chaosAt[0],cz-chaosAt[1])>300){chaosAt=[cx,cz];chaosNodes=[...NODES.values()].filter(n=>Math.hypot(n.x-cx,n.z-cz)<900&&mainNode(n))}
-  const pool=["crash","crash","robbery","robbery","pursuit","pursuit","dui","speeder","pileup","pileup","tankerfire","carfire","carfire","carfire","sigout","redlight","redlight","stopsign","laneblock","laneblock","i20",...(DOB?["basegate","fence","runway"]:[])];if(OPT.rain)pool.push("flood","flood");
+  const pool=["crash","crash","robbery","robbery","pursuit","pursuit","dui","speeder","pileup","pileup","tankerfire","carfire","carfire","carfire","sigout","redlight","redlight","stopsign","laneblock","laneblock","i20",...(MP.air?["basegate","fence","runway"]:[])];if(OPT.rain)pool.push("flood","flood");
   if(!act.some(i=>i.xk))pool.push("stalled","gaterunner","malfunction","derail");
   const k=pick(pool),n=pick(chaosNodes.length?chaosNodes:[...NODES.values()].filter(mainNode));
   try{const pr=INC[k](n.x,n.z);if(["stalled","gaterunner","malfunction","derail"].includes(k)&&incs[0])incs[0].xk=true;pr&&pr.catch&&pr.catch(e=>console.warn("chaos",k,e))}catch(e){console.warn("chaos",k,e)}}
@@ -1588,7 +1591,7 @@ Object.assign(INC,{
 // ===================== Dobbins Air Reserve Base (94th Airlift Wing, C-130H) =====================
 let baseTick=()=>{};
 const BASE={gates:[],closed:false,planes:[],next:25,patrol:[],mv:[],wk:0,rw:null};
-if(DOB){
+if(MP.air){
  const AIRF=G.air||{rwy:[],twy:[],apron:[],heli:[]};
  polyMesh(AIRF.apron,.05,M(0x8c8f94));polyMesh(AIRF.heli,.07,M(0xa3a6ab));
  const along=(p,step,fn)=>{for(let i=1;i<p.length;i++){const A=p[i-1],B=p[i],L=Math.hypot(B[0]-A[0],B[1]-A[1]);for(let d=0;d<L;d+=step)fn(A[0]+(B[0]-A[0])*d/L,A[1]+(B[1]-A[1])*d/L,(B[0]-A[0])/L,(B[1]-A[1])/L)}};
@@ -1599,7 +1602,7 @@ if(DOB){
   const R=AIRF.rwy.reduce((a,b)=>!a||b.w>a.w?b:a,null);
   if(R){const A=R.p[0],Bp=R.p[R.p.length-1],len=Math.hypot(Bp[0]-A[0],Bp[1]-A[1]),ux=(Bp[0]-A[0])/len,uz=(Bp[1]-A[1])/len;BASE.rw={A,ux,uz,len,w:R.w};
    for(const [e,sg] of [[A,1],[Bp,-1]])for(let k=-7;k<=7;k++){if(!k)continue;const o=k*5.2,x=e[0]+ux*sg*8-uz*o,z=e[1]+uz*sg*8+ux*o;ribbon([[x,z],[x+ux*sg*45,z+uz*sg*45]],2.2,.11,rm)}
-   label("RWY 11/29",A[0]+ux*len/2,14,A[1]+uz*len/2,1,"#ffffff")}
+   label(MP.rwyN,A[0]+ux*len/2,14,A[1]+uz*len/2,1,"#ffffff")}
   accMesh(tw,M(0x6c6f74));accMesh(tl,M(0xe8c33a));accMesh(rw,M(0x3b3e43));accMesh(rm,M(0xf2f2f2))}
  // perimeter fence (chain-link) around Dobbins, the Clay NG center and the Marine reserve center, open where roads go through
  {const fm=new THREE.MeshBasicMaterial({color:0x8a9096,transparent:true,opacity:.42,side:THREE.DoubleSide,depthWrite:false}),f={v:[],i:[]};
@@ -1626,19 +1629,23 @@ if(DOB){
  function c130(){const g=new THREE.Group(),gr=0x6f777e;CY(g,2.1,26,gr,0,3.4,0,"x");B(g,3,3.2,3.4,gr,13.5,3.3,0);B(g,1.6,1,3,0x223040,14.5,4.6,0);B(g,5,1.2,3.6,gr,-14,4.4,0);
   B(g,4.2,.45,40.4,gr,1.5,5.7,0);const props=[];for(const z of [-11,-5.4,5.4,11]){CY(g,.75,4.2,0x5d656b,3.2,5.1,z,"x");const pr=new THREE.Group();pr.position.set(5.4,5.1,z);g.add(pr);B(pr,.12,4.1,.32,0x222222,0,0,0);B(pr,.12,.32,4.1,0x222222,0,0,0);props.push(pr)}
   B(g,4.6,8.5,.45,gr,-14.5,8.6,0);B(g,3.8,.35,16,gr,-15,5.4,0);B(g,3,1.1,1,0x4f565c,0,1.2,1.6);B(g,3,1.1,1,0x4f565c,0,1.2,-1.6);scene.add(g);return {g,props}}
- const SIGN=["Herky 21","Herky 33","Herky 45","Reach 512","Herky 17"];
- function newPlane(kind){const r=BASE.rw;if(!r)return;const d=Math.random()<.6?1:-1,m=c130(),cs=pick(SIGN);const P={m,kind,d,cs,v:kind=="land"?62:0,h:0,t:0};
-  const T0=d>0?320:r.len-320;if(kind=="land"){P.dist=7000;P.s=T0-d*P.dist;P.mode="app";radio(null,"Dobbins Tower","rr",`${cs}, runway ${d>0?"11":"29"}, wind calm, cleared to land`,"unit")}
-  else{P.s=d>0?60:r.len-60;P.mode="line";P.h=0;radio(null,"Dobbins Tower","rr",`${cs}, runway ${d>0?"11":"29"}, line up and wait`,"unit")}
+ const SIGN=MP.calls;
+ function ga(){const g=new THREE.Group(),jet=Math.random()<.4,wh=0xf2f2f2,st=pick([0x1565c0,0xb71c1c,0x2e7d32,0x37474f]);
+  if(jet){CY(g,.9,14,wh,0,1.6,0,"x");B(g,2.4,.25,15,wh,-.5,1.1,0);B(g,1.6,3,.25,wh,-6.5,3,0);B(g,1.4,.2,5,wh,-7,4.4,0);CY(g,.45,2.6,0x9e9e9e,-4.2,2.2,1.4,"x");CY(g,.45,2.6,0x9e9e9e,-4.2,2.2,-1.4,"x");B(g,10,.25,1.82,st,0,1.5,0);scene.add(g);return {g,props:[],jet}}
+  B(g,7.5,1.3,1.2,wh,0,1.4,0);B(g,1.6,.12,11,wh,.6,2.3,0);B(g,1.2,1.6,.15,st,-3.6,2.2,0);B(g,1,.1,3.4,wh,-3.6,1.6,0);B(g,7.6,.3,1.22,st,0,1.2,0);B(g,1.4,.6,1.15,0x223040,1.2,2,0);
+  const pr=new THREE.Group();pr.position.set(3.9,1.4,0);g.add(pr);B(pr,.08,2,.18,0x222222,0,0,0);scene.add(g);return {g,props:[pr],jet}}
+ function newPlane(kind){const r=BASE.rw;if(!r)return;const d=Math.random()<.6?1:-1,m=MP.mil?c130():ga(),cs=pick(SIGN);const P={m,kind,d,cs,v:kind=="land"?(MP.mil||m.jet?62:36):0,h:0,t:0,vr:MP.mil||m.jet?52:28,vmax:MP.mil||m.jet?72:45};
+  const T0=d>0?320:r.len-320;if(kind=="land"){P.dist=7000;P.s=T0-d*P.dist;P.mode="app";radio(null,MP.tower,"rr",`${cs}, runway ${d>0?MP.rwy[0]:MP.rwy[1]}, wind calm, cleared to land`,"unit")}
+  else{P.s=d>0?60:r.len-60;P.mode="line";P.h=0;radio(null,MP.tower,"rr",`${cs}, runway ${d>0?MP.rwy[0]:MP.rwy[1]}, line up and wait`,"unit")}
   P.T0=T0;BASE.planes.push(P);return P}
  BASE.newPlane=newPlane;
  function planeTick(P,dt){const r=BASE.rw;P.t+=dt;for(const pr of P.m.props)pr.rotation.x+=dt*(P.mode=="park"?0:38);
-  if(P.mode=="app"){if(BASE.closed&&P.dist<5000){P.mode="ga";radio(null,"Dobbins Tower","rr",`${P.cs}, go around, runway closed, vehicle on the runway`,"unit");radio(null,P.cs,"eng","Going around, "+P.cs,"unit")}
+  if(P.mode=="app"){if(BASE.closed&&P.dist<5000){P.mode="ga";radio(null,MP.tower,"rr",`${P.cs}, go around, runway closed, vehicle on the runway`,"unit");radio(null,P.cs,"eng","Going around, "+P.cs,"unit")}
     P.dist-=P.v*dt;P.s=P.T0-P.d*P.dist;P.h=Math.max(0,P.dist*.0524);if(P.dist<=0){P.mode="roll";P.h=0}}
   else if(P.mode=="roll"){P.v=Math.max(9,P.v-2.4*dt);P.s+=P.d*P.v*dt;if(P.v<=9.5){P.mode="clear";P.cl=0}}
   else if(P.mode=="clear"){P.s+=P.d*P.v*dt*.6;P.cl+=dt*5;if(P.cl>80){P.dead=1;radio(null,P.cs,"eng",`${P.cs}, clear of the runway`,"unit")}}
-  else if(P.mode=="line"){P.t>12&&!BASE.closed&&(P.mode="tko",radio(null,"Dobbins Tower","rr",`${P.cs}, runway ${P.d>0?"11":"29"}, cleared for takeoff`,"unit"))}
-  else if(P.mode=="tko"){P.v=Math.min(72,P.v+2.6*dt);P.s+=P.d*P.v*dt;if(P.v>52)P.h+=(P.v-50)*.14*dt*6;if(P.h>400||Math.abs(P.s-r.len/2)>9000)P.dead=1}
+  else if(P.mode=="line"){P.t>12&&!BASE.closed&&(P.mode="tko",radio(null,MP.tower,"rr",`${P.cs}, runway ${P.d>0?MP.rwy[0]:MP.rwy[1]}, cleared for takeoff`,"unit"))}
+  else if(P.mode=="tko"){P.v=Math.min(P.vmax,P.v+2.6*dt);P.s+=P.d*P.v*dt;if(P.v>P.vr)P.h+=(P.v-P.vr+2)*.14*dt*6;if(P.h>400||Math.abs(P.s-r.len/2)>9000)P.dead=1}
   else if(P.mode=="ga"){P.v=Math.min(75,P.v+1.5*dt);P.dist-=P.v*dt;P.s=P.T0-P.d*P.dist;P.h+=7*dt;if(P.h>500)P.dead=1}
   const x=r.A[0]+r.ux*P.s-r.uz*(P.cl||0)*P.d,z=r.A[1]+r.uz*P.s+r.ux*(P.cl||0)*P.d;P.m.g.position.set(x,P.h,z);P.m.g.rotation.order="YXZ";P.m.g.rotation.y=Math.atan2(-r.uz*P.d,r.ux*P.d);
   P.m.g.rotation.z=P.mode=="app"?-.03:P.mode=="tko"&&P.h>0?.12:P.mode=="ga"?.1:0;P.x=x;P.z=z;
@@ -1659,7 +1666,7 @@ if(DOB){
    const st=pickSpawn(g.x,g.z,200,650,MAINN),dst=baseNode(g.x,g.z,150,900);const path=st&&dijkstra(st,dst);
    if(path&&path.includes(g.node)&&path.includes(g.inner)){const c=spawnCar(path);if(c){c.flags.gate=g;c.flags.brakeAt=sOfPoint(c.R,g.x,g.z)-2}}}
   // Security Forces patrols on base
-  BASE.patrol=BASE.patrol.filter(c=>cars.includes(c));if(BN.length&&BASE.patrol.length<2&&Math.random()<dt*.3){const s0=pick(BN),ids=walk(s0,null,1400);if(ids.length>2){const c=spawnCar(ids,{type:"sf"});c.name="SF "+(1+BASE.patrol.length);BASE.patrol.push(c)}}
+  BASE.patrol=BASE.patrol.filter(c=>cars.includes(c));if(BN.length&&BASE.patrol.length<2&&Math.random()<dt*.3){const s0=pick(BN),ids=walk(s0,null,1400);if(ids.length>2){const c=spawnCar(ids,{type:MP.mil?"sf":"pickup",col:0xf2f2f2});c.name=(MP.mil?"SF ":"Airport Ops ")+(1+BASE.patrol.length);BASE.patrol.push(c)}}
   // hand-driven vehicles
   for(const q of BASE.mv){const dx=q.tx-q.x,dz=q.tz-q.z,d=Math.hypot(dx,dz);const want=d<4?0:Math.min(q.vmax,d*.8);q.v+=(want-q.v)*Math.min(1,dt*1.5);
    if(d>.5){const ty=Math.atan2(-dz,dx);let dy=ty-q.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));q.yaw+=dy*Math.min(1,dt*3);q.x+=Math.cos(q.yaw)*q.v*dt;q.z-=Math.sin(q.yaw)*q.v*dt}
@@ -1667,7 +1674,7 @@ if(DOB){
  };
  const near=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
  const nearGate=(x,z)=>BASE.gates.reduce((a,g)=>!a||Math.hypot(g.x-x,g.z-z)<Math.hypot(a.x-x,a.z-z)?g:a,null);
- const sfGo=(I,name,x,z,o={})=>respond(I,"sf",x,z,{name,start:baseNode(x,z,250,1100),target:nearestNode(x,z,n=>n.adj.some(e=>e.r.base)),lane:o.lane??3.6});
+ const sfGo=(I,name,x,z,o={})=>respond(I,MP.mil?"sf":"sheriff",x,z,{name,start:baseNode(x,z,250,1100),target:nearestNode(x,z,n=>n.adj.some(e=>e.r.base)),lane:o.lane??3.6});
  Object.assign(INC,{
   // someone blows through a gate: the guard pops the wedge barrier, Giant Voice locks the base down
   async basegate(x,z){const g=nearGate(x,z);if(!g)return;const st=pickSpawn(g.x,g.z,260,700,MAINN),dst=baseNode(g.x,g.z,200,900);const path=st&&dijkstra(st,dst);if(!path)return;
@@ -1675,19 +1682,19 @@ if(DOB){
    const I=newInc(`Gate runner — ${g.name}`,g.x,g.z);I.follow=c;step(I,"Car approaching the gate fast…");
    await until(()=>!cars.includes(c)||c.s>sg-55,90);g.want=1;radio(I,"Gate guard","d2",`${g.name}, gate runner! Barrier up!`,"unit");step(I,"Guard hits the barrier — wedge pops up");c.flags.brakeAt=sg-6;
    await until(()=>!cars.includes(c)||c.s>sg-9||c.v<.4,30);c.v=0;c.crashed=true;c.hazard=true;smoke(c.x,c.z);debris(c.x,c.z);I.x=c.x;I.z=c.z;
-   step(I,"Car slams into the barrier");radio(I,"Giant Voice","dispatch","Attention all personnel. Lockdown, lockdown, lockdown. This is not an exercise. Shelter in place.","disp");BASE.locked=true;
+   step(I,"Car slams into the barrier");if(!MP.mil)step(I,"Airport security calls Cobb Police");if(MP.mil)radio(I,"Giant Voice","dispatch","Attention all personnel. Lockdown, lockdown, lockdown. This is not an exercise. Shelter in place.","disp");else radio(I,"Airport Operations","dispatch","All units, vehicle forced the gate at "+g.name,"disp");BASE.locked=true;
    const a=sfGo(I,"SF 3",g.x,g.z),b=sfGo(I,"SF 7",g.x,g.z,{lane:-3});const u1=await soon(a,120);u1&&U(I,u1,"SF 3 on scene, driver's out of the vehicle, hands up");step(I,"Security Forces detain the driver");
    const fig=figure(c.x-c.dz*3,c.z+c.dx*3,0,0x6a4f9c);fig.up=true;await soon(b,60);await wait(15);
    const lost=Math.random()<.55;if(lost){step(I,"Turns out the driver was lost and panicked");U(I,u1||{name:"SF 3"},"Looks like a lost driver, followed the GPS and panicked at the gate");await wait(12)}
    else{step(I,"OSI + Cobb Police notified");const u=await assign(I);D(I,`${u}, respond to ${g.name} at Dobbins, Security Forces have a gate runner detained`);const cp=await soon(respond(I,"sheriff",g.node.x,g.node.z,{name:u}),150);
      cp&&U(I,cp,"On scene with Security Forces, taking custody");step(I,"Arrested: entering a military installation (18 U.S.C. 1382)");await wait(15);rmFig(fig);bye(cp)}
-   if(lost)rmFig(fig);radio(I,"Giant Voice","dispatch","Attention all personnel, all clear, all clear. Resume normal operations.","disp");BASE.locked=false;step(I,"All clear — lockdown lifted");
+   if(lost)rmFig(fig);if(MP.mil)radio(I,"Giant Voice","dispatch","Attention all personnel, all clear, all clear. Resume normal operations.","disp");BASE.locked=false;step(I,MP.mil?"All clear — lockdown lifted":"Gate secured, all clear");
    const t=await soon(respond(I,"tow",g.node.x,g.node.z,{name:"Wrecker",code3:false,lane:2}),120);await wait(12);removeCar(c);if(t){t.towing=true;bye(t)}g.want=0;
    for(const q of I.units)bye(q);closeInc(I)},
   // fence jumper: intrusion alarm, SF patrol + K-9 find them
   async fence(x,z){const m=(G.mil||[]).reduce((a,b)=>!a||b.p.length>a.p.length?b:a,null);if(!m)return;let best=null;for(const q of m.p){const d=Math.hypot(q[0]-x,q[1]-z);if(!best||d<best.d)best={d,q}}
    const cx=m.p.reduce((s,q)=>s+q[0],0)/m.p.length,cz=m.p.reduce((s,q)=>s+q[1],0)/m.p.length;const fx=best.q[0],fz=best.q[1],ol=Math.hypot(fx-cx,fz-cz)||1,ox=(fx-cx)/ol,oz=(fz-cz)/ol;
-   const f=figure(fx+ox*25,fz+oz*25,Math.atan2(-ox,-oz),0x2b2b2b);const I=newInc("Fence jumper — Dobbins perimeter",fx,fz);step(I,"Someone walking up to the fence…");
+   const f=figure(fx+ox*25,fz+oz*25,Math.atan2(-ox,-oz),0x2b2b2b);const I=newInc("Fence jumper — "+MP.baseName,fx,fz);step(I,"Someone walking up to the fence…");
    const mvF=async(tx,tz,sp,yy)=>{for(;;){const dx=tx-f.g.position.x,dz=tz-f.g.position.z,d=Math.hypot(dx,dz);if(d<.4)break;f.g.position.x+=dx/d*Math.min(d,sp*.25);f.g.position.z+=dz/d*Math.min(d,sp*.25);f.g.rotation.y=Math.atan2(dx,dz);if(yy!=null)f.g.position.y=yy(d);await wait(.25)}};
    await mvF(fx+ox*1.5,fz+oz*1.5,1.4);step(I,"They're climbing the fence!");for(let k=0;k<=12;k++){f.g.position.y=Math.sin(k/12*Math.PI)*2.8;f.g.position.x=fx+ox*(1.5-3*k/12);f.g.position.z=fz+oz*(1.5-3*k/12);await wait(.3)}
    f.g.position.y=0;radio(I,"Base Defense Ops","dispatch","Intrusion detection alarm, perimeter fence, all units respond","disp");step(I,"Intrusion alarm — SF + K-9 responding");
@@ -1697,14 +1704,14 @@ if(DOB){
    step(I,"Charged: trespassing on a military installation");rmFig(f);bye(cp);for(const q of I.units)bye(q);closeInc(I)},
   // unauthorized airfield entry: tower closes the runway, aircraft go around, SF trucks race out
   async runway(x,z){const r=BASE.rw;if(!r)return;const s=rand(700,r.len-700),car=Math.random()<.6,lat=rand(-25,25),px=r.A[0]+r.ux*s-r.uz*lat,pz=r.A[1]+r.uz*s+r.ux*lat,sx=px-r.uz*160,sz=pz+r.ux*160;
-   const I=newInc("Unauthorized airfield entry — RWY 11/29",px,pz);step(I,car?"A car is driving across the grass toward the runway…":"Someone is walking onto the airfield…");
+   const I=newInc("Unauthorized airfield entry — "+MP.rwyN,px,pz);step(I,car?"A car is driving across the grass toward the runway…":"Someone is walking onto the airfield…");
    let iv=null,fg=null;if(car){iv=mv(pick(["sedan","pickup","suv"]),sx,sz,{v:14});iv.tx=px;iv.tz=pz}else{fg=figure(sx,sz,0,0x7a5c2e)}
    const pos=()=>iv?{x:iv.x,z:iv.z}:{x:fg.g.position.x,z:fg.g.position.z};const walkTo=async(tx,tz)=>{if(iv){iv.tx=tx;iv.tz=tz;return}for(let k=0;k<400;k++){const p=fg.g.position,dx=tx-p.x,dz=tz-p.z,d=Math.hypot(dx,dz);if(d<.5)break;p.x+=dx/d*Math.min(d,.6);p.z+=dz/d*Math.min(d,.6);fg.g.rotation.y=Math.atan2(dx,dz);await wait(.2)}};
    I.follow=null;await (car?until(()=>Math.hypot(iv.x-px,iv.z-pz)<10,40):walkTo(px,pz));
-   BASE.closed=true;radio(I,"Dobbins Tower","rr",`All aircraft, runway one one two niner is closed, ${car?"vehicle":"person"} on the runway`,"unit");step(I,"Tower closes the runway — aircraft go around");
+   BASE.closed=true;radio(I,MP.tower,"rr",`All aircraft, runway ${MP.rwyS} is closed, ${car?"vehicle":"person"} on the runway`,"unit");step(I,"Tower closes the runway — aircraft go around");
    if(!BASE.planes.some(P=>P.mode=="app"))newPlane("land");
-   radio(I,"Base Defense Ops","dispatch","All Security Forces units, airfield intrusion, runway one one two niner","disp");
-   const p0=pos(),n0=nearestNode(p0.x,p0.z,n=>n.adj.some(e=>e.r.base));const t1=mv("sf",n0.x,n0.z,{v:26,code3:true}),t2=mv("sf",n0.x+6,n0.z+6,{v:24,code3:true});
+   radio(I,MP.mil?"Base Defense Ops":"Dispatch","dispatch",MP.mil?"All Security Forces units, airfield intrusion, runway "+MP.rwyS:"Cobb units, person on the runway at McCollum Field, runway "+MP.rwyS,"disp");
+   const p0=pos(),n0=nearestNode(p0.x,p0.z,n=>n.adj.some(e=>e.r.base));const t1=mv(MP.mil?"sf":"sheriff",n0.x,n0.z,{v:26,code3:true}),t2=mv(MP.mil?"sf":"sheriff",n0.x+6,n0.z+6,{v:24,code3:true});
    const goAt=()=>{const p=pos();t1.tx=p.x+r.ux*10;t1.tz=p.z+r.uz*10;t2.tx=p.x-r.ux*10;t2.tz=p.z-r.uz*10};
    if(car){iv.vmax=9;for(let k=0;k<8;k++){const q=s+rand(-300,300),l=rand(-35,35);iv.tx=r.A[0]+r.ux*q-r.uz*l;iv.tz=r.A[1]+r.uz*q+r.ux*l;goAt();await wait(5);if(near(t1,iv)<22)break}}
    else{walkTo(px+r.ux*40,pz+r.uz*40)}
@@ -1713,14 +1720,14 @@ if(DOB){
    const det=fg||figure(iv.x-r.uz*3,iv.z+r.ux*3,0,0x7a5c2e);det.up=true;await wait(18);step(I,"OSI + Cobb Police notified, intruder taken off the airfield");
    rmFig(det);if(iv)BASE.mvRm(iv);
    step(I,"Airfield Management sweeping the runway for debris (FOD check)");const am=mv("pickup",r.A[0],r.A[1],{v:22,col:0xf2f2f2});am.tx=r.A[0]+r.ux*r.len;am.tz=r.A[1]+r.uz*r.len;
-   await until(()=>Math.hypot(am.x-am.tx,am.z-am.tz)<20,200);BASE.mvRm(am);BASE.closed=false;radio(I,"Dobbins Tower","rr","Runway one one two niner is open","unit");step(I,"Runway reopened");
+   await until(()=>Math.hypot(am.x-am.tx,am.z-am.tz)<20,200);BASE.mvRm(am);BASE.closed=false;radio(I,MP.tower,"rr",`Runway ${MP.rwyS} is open`,"unit");step(I,"Runway reopened");
    for(const q of [t1,t2])BASE.mvRm(q);closeInc(I)}
  });
  // map opens at the base
  if(BASE.rw){const r=BASE.rw;controls.target.set(r.A[0]+r.ux*r.len*.35,0,r.A[1]+r.uz*r.len*.35);camera.position.set(controls.target.x+500,520,controls.target.z+620);controls.update()}
 }
 // map switch button
-{const b=document.createElement("button");b.textContent=DOB?"🗺️ Lithia Springs":"🗺️ Dobbins ARB";b.onclick=()=>{location.href=location.pathname+(DOB?"":"?map=dobbins")};const cb=$("chaosBtn");cb&&cb.parentNode.appendChild(b)}
+{const cb=$("chaosBtn");for(const [id,nm,q] of [["lithia","Lithia Springs",""],["dobbins","Dobbins ARB","?map=dobbins"],["ryy","Cobb Intl","?map=ryy"]]){if(id==MAPID)continue;const b=document.createElement("button");b.textContent="🗺️ "+nm;b.onclick=()=>{location.href=location.pathname+q};cb&&cb.parentNode.appendChild(b)}}
 
 // NS Whitaker Yard (Austell): parked stack trains on the yard tracks + gantry cranes working the intermodal terminal
 let yardTick=()=>{};
