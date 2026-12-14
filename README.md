@@ -15,7 +15,7 @@ Open `index.html` in a browser. There's nothing to install.
 - Rain, hydroplaning, night, fog, and a police radio with voices
 
 ## Credits
-Made by Samuel, with Bart's AI models: **GPT-6 Astra, Opus 5.5, Gemini 3.1 Pro**.
+Made by Samuel. Reviewed by Bart's AI models: **GPT-6 Astra, Opus 5.5, Gemini 3.1 Pro**.
 
 Data + libraries:
 - Map data © OpenStreetMap contributors (ODbL); building footprints from Overture Maps Foundation (OSM + Microsoft ML Buildings)
