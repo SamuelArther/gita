@@ -4,7 +4,7 @@
 
 It's built around the real Norfolk Southern railroad crossings and the real buildings and stores in town. It runs in the browser on desktop and phones.
 
-Open `index.html` in a browser. There's nothing to install.
+Play it at **https://gita.sambonius.net**, or open `index.html` in a browser. There's nothing to install.
 
 ## What's in it
 - Real map: roads and railroad tracks from OpenStreetMap, plus all 10,000+ real buildings (Overture Maps) at their real heights, with roofs, windows that light up at night, church steeples, gas station canopies and the water tower
