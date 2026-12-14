@@ -124,6 +124,7 @@ body.chaos #status .big{color:#ff5a36}
 <script src="geo.js"></script>
 <script src="bldg.js"></script>
 <script src="stores.js"></script>
+<script src="fra.js"></script>
 <script src="tts.js"></script>
 <script>
 "use strict";
@@ -331,7 +332,7 @@ function pickSpawn(x,z,mn,mx,list){list??=MAINN;let best=null;for(let k=0;k<80;k
 
 // control points
 const PTS=G.pts;
-const XING_NODES=[];{const seen=new Set();for(const p of PTS){if(p.railway!="level_crossing"||!NODES.has(p.id))continue;const k=p["ref:fra_crossing"]||p.id;if(seen.has(k))continue;seen.add(k);XING_NODES.push(p)}}
+const XING_NODES=[];{const seen=new Set();for(const p of PTS){if(p.railway!="level_crossing"||!NODES.has(p.id))continue;if(p["crossing:barrier"]=="no"&&!(window.FRA&&FRA[p["ref:fra_crossing"]]))continue;const k=p["ref:fra_crossing"]||p.id;if(seen.has(k))continue;seen.add(k);XING_NODES.push(p)}}
 const STOPS=new Set(PTS.filter(p=>p.highway=="stop").map(p=>p.id));
 let SIGBY=new Map();
 
@@ -405,7 +406,8 @@ function chainRails(segs){segs=segs.map(r=>r.p);if(!segs.length)return null;let 
   for(let go=true;go;){go=false;for(let i=0;i<segs.length;i++){const q=segs[i],e=ch[ch.length-1],f=ch[0];
     if(near(q[0],e))ch=ch.concat(q.slice(1));else if(near(q[q.length-1],e))ch=ch.concat(q.slice(0,-1).reverse());else if(near(q[q.length-1],f))ch=q.slice(0,-1).concat(ch);else if(near(q[0],f))ch=q.slice(1).reverse().concat(ch);else continue;segs.splice(i,1);go=true;break}}
   return ch}
-const L1=mkLine(MAIN.p,"NS East End District"),LINES=[L1];
+const L1=(()=>{let ch=chainRails(G.rails.filter(r=>/East End/.test(r.n)));if(!ch||ch.length<2)return mkLine(MAIN.p,"NS East End District");
+  const m0=MAIN.p[0];if(Math.hypot(ch[0][0]-m0[0],ch[0][1]-m0[1])>Math.hypot(ch[ch.length-1][0]-m0[0],ch[ch.length-1][1]-m0[1]))ch=ch.slice().reverse();return mkLine(ch,"NS East End District")})(),LINES=[L1];
 {const n=chainRails(G.rails.filter(r=>/Atlanta North/.test(r.n)));if(n&&n.length>1)LINES.push(mkLine(n,"NS Atlanta North District"))}
 function railAt(s,L,trk){const R=L||L1;
   if(trk==2)for(const d of R.dbl)if(s>d.a&&s<d.b)return at(d.alt,(s-d.a)/(d.b-d.a)*d.alt.len);
@@ -419,13 +421,15 @@ function addDbl(L,p){const A=railProject(p[0][0],p[0][1],L),B=railProject(p[p.le
 for(const r of G.rails){if(/East End|Atlanta North/.test(r.n))continue;const Lp=r.p;let len=0;for(let i=1;i<Lp.length;i++)len+=Math.hypot(Lp[i][0]-Lp[i-1][0],Lp[i][1]-Lp[i-1][1]);if(len<800)continue;
   for(const L of LINES){const A=railProject(Lp[0][0],Lp[0][1],L),B=railProject(Lp[Lp.length-1][0],Lp[Lp.length-1][1],L);if(A.d<30&&B.d<30&&Math.abs(A.s-B.s)>600){addDbl(L,Lp);break}}}
 const XINGS=XING_NODES.filter(p=>{const n=NODES.get(p.id);return nearLine(n.x,n.z).d<25}).map(p=>{const n=NODES.get(p.id);const pr=nearLine(n.x,n.z),rs=pr.s;
-  const X={id:p["ref:fra_crossing"],node:p.id,x:n.x,z:n.z,rs,L:pr.L,want:false,lightT:0,gate:Math.PI/2,forced:false,arms:[],lamps:[],bellPhase:0,name:""};
-  const rd=n.adj[0]&&n.adj[0].r;X.name=rd?rd.n:"crossing";
+  const X={id:p["ref:fra_crossing"],fra:(window.FRA||{})[p["ref:fra_crossing"]]||null,passive:false,node:p.id,x:n.x,z:n.z,rs,L:pr.L,want:false,lightT:0,gate:Math.PI/2,forced:false,arms:[],lamps:[],bellPhase:0,name:""};
+  const rd=n.adj[0]&&n.adj[0].r;X.name=rd?rd.n:"crossing";if(X.fra){X.name=X.fra.street||X.name;X.passive=X.fra.gates==0&&X.fra.flash==0}if(p["crossing:barrier"]=="no")X.passive=true;
   // build gates on each approach
   const seen=[];for(const e of n.adj){const a=e.to;let dx=n.x-a.x,dz=n.z-a.z;const l=Math.hypot(dx,dz)||1;dx/=l;dz/=l;if(seen.some(v=>v[0]*dx+v[1]*dz>.8))continue;seen.push([dx,dz]);
     const hw=roadW(e.r)/2,rx=-dz,rz=dx; // right of travel direction toward crossing
     const mx=n.x-dx*7.5+rx*(hw+1.1),mz=n.z-dz*7.5+rz*(hw+1.1);
     const g=new THREE.Group();g.position.set(mx,0,mz);scene.add(g);
+     if(X.passive){CY(g,.1,3.7,0xdddddd,0,1.85,0);const xb=new THREE.Group();xb.position.y=3.6;xb.rotation.y=Math.atan2(-dx,-dz)+Math.PI;g.add(xb);B(xb,2.2,.28,.05,0xf4f4f4,0,0,0).rotation.z=.6;B(xb,2.2,.28,.05,0xf4f4f4,0,0,0).rotation.z=-.6;
+       const yw=new THREE.Group();yw.position.y=2.5;yw.rotation.y=xb.rotation.y;g.add(yw);const yl=new THREE.Mesh(new THREE.CylinderGeometry(.62,.62,.04,3),M(0xd32f2f));yl.rotation.x=Math.PI/2;yl.position.z=.04;yw.add(yl);const yi=new THREE.Mesh(new THREE.CylinderGeometry(.34,.34,.05,3),M(0xffffff));yi.rotation.x=Math.PI/2;yi.position.z=.05;yw.add(yi);continue}
     CY(g,.13,5.2,0xdddddd,0,2.6,0);
     const yaw=Math.atan2(-dx,-dz);const head=new THREE.Group();head.position.y=4.1;head.rotation.y=Math.atan2(-dx,-dz)+Math.PI;g.add(head);
     B(head,1.9,.12,.12,0x333333,0,0,0);const l1=lamp(),l2=lamp();
@@ -457,7 +461,7 @@ for(const p of PTS){if(p.highway!="traffic_signals"||!NODES.has(p.id))continue;c
     const arm=B(scene,Math.hypot(px-hx,pz-hz)+.3,.12,.12,0x777777,(px+hx)/2,6.6,(pz+hz)/2);arm.rotation.y=Math.atan2(-(hz-pz),hx-px);
     g.heads.push({dx,dz,ls});}}
 for(const g of SIGS){for(const X of XINGS){const d=Math.hypot(X.x-g.x,X.z-g.z);if(d<70&&(!g.X||d<Math.hypot(g.X.x-g.x,g.X.z-g.z))){g.X=X;g.clr=[(g.x-X.x)/d,(g.z-X.z)/d]}}}
-function sigState(g,dx,dz){const p=g.phase,ns=Math.abs(dz)>Math.abs(dx);
+function sigState(g,dx,dz){if(g.out)return "F";const p=g.phase,ns=Math.abs(dz)>Math.abs(dx);
   if(p==6)return g.clr&&dx*g.clr[0]+dz*g.clr[1]>.5?"G":"R";
   if(p==7){const ax=g.clr&&Math.abs(g.clr[1])>Math.abs(g.clr[0]);return ns==ax?"R":"G"}
   if(ns)return p==0?"G":p==1?"Y":"R";return p==3?"G":p==4?"Y":"R"}
@@ -670,7 +674,7 @@ const INC={
    radio(I,u2,"d1","10-4, I'm in the area, checking","unit");
    const gotIt=await catchUp(hunt,sus,240);
    if(gotIt){U(I,hunt,`I've got eyes on the vehicle, ${col}, tag ${plate()}, attempting a stop`);step(I,"Suspect vehicle located — felony stop");I.follow=hunt;
-     sus.flags.pullOver=true;await until(()=>sus.v<.2,60);hunt.flags.chase=null;hunt.flags.parkBehind=sus;
+     sus.flags.pullOver=true;if(Math.random()<.45)await fleeChase(I,sus,hunt);await until(()=>!cars.includes(sus)||sus.v<.2,60);hunt.flags.chase=null;hunt.flags.parkBehind=sus;
      await wait(4);D(I,"All units, felony stop in progress, units to back");const b=respond(I,"sheriff",sus.x,sus.z,{name:nextCall()});
      await wait(10);step(I,"Driver ordered out, one in custody");U(I,hunt,"One in custody, scene is code 4");await b;
      await wait(25);step(I,"Vehicle impounded");const tow=await respond(I,"tow",sus.x,sus.z,{name:"Wrecker",code3:false,lane:2});await wait(15);removeCar(sus);leave(tow)}
@@ -690,7 +694,7 @@ const INC={
    await wait(10);U(I,d,"Need a wrecker to the crossing");const t=await respond(I,"tow",X.x,X.z,{name:"Wrecker",code3:false,lane:2});step(I,"Wrecker pulls car off tracks");await wait(18);removeCar(c);leave(t);
    radio(I,"NS Police","rr","Crossing reported clear, releasing trains","rr");holdTrains=false;U(I,d,"Crossing's clear, 10-8");leave(d);closeInc(I)},
 
- async gaterunner(x,z){const X=nearXing(x,z);const I=newInc("Driver going around gates",X.x,X.z);step(I,"Waiting for gates to come down…");
+ async gaterunner(x,z){const X=nearXing(x,z,X=>!X.passive);const I=newInc("Driver going around gates",X.x,X.z);step(I,"Waiting for gates to come down…");
    if(!trains.some(T=>Math.abs(X.rs-T.head)<1600)){spawnTrain(Math.random()<.5?1:-1,{at:X.rs,L:X.L});}
    const dep=spawnCar([nearestNode(X.x+20,X.z-60,n=>n.adj.some(e=>e.r.k!="service"))].concat([]),{type:"sheriff",park:true});dep.name=nextCall();dep.parkLane=4.5;dep.arrived=true;dep.v=0;dep.inc=I;I.units.push(dep);
    U(I,dep,"Sitting on the crossing at Sweetwater for enforcement");
@@ -700,13 +704,13 @@ const INC={
    await until(()=>c.s>sx+3||!cars.includes(c),90);step(I,"Car drove around lowered gates! (OCGA 40-6-140)");rule("gate");
    U(I,dep,`Driver just went around the gates, ${COLNAME(c.mesh.children[0].material.color.getHex())} ${c.type}, I'm going to be out with it`);
    dep.park=false;dep.arrived=false;dep.emerg=true;dep.code3=true;dep.R=mkRoute(dijkstra(nearestNode(dep.x,dep.z),nearestNode(c.x,c.z))||[nearestNode(dep.x,dep.z)]);dep.s=0;dep.seg=1;
-   await until(()=>dep.arrived||dep.s>=dep.R.len-1,60);dep.flags.chase=c;I.follow=dep;
+   dep.drv=1.6;dep.flags.chase=c;I.follow=dep;
    if(!await catchUp(dep,c,180)){D(I,"Vehicle lost");if(cars.includes(c))c.flags.ignoreGate=false;leave(dep);return closeInc(I)}
    c.flags.pullOver=true;step(I,"Traffic stop");U(I,dep,`10-38, traffic stop, tag ${plate()}`);await until(()=>c.v<.2,40);dep.flags.chase=null;dep.flags.parkBehind=c;dep.code3=false;
    step(I,"License / registration, wants check");await wait(20);D(I,`${dep.name}, comes back valid, no wants`);
    step(I,"Citation: going around crossing gates");await wait(40);U(I,dep,"One citation issued, 10-8");c.flags.pullOver=false;c.flags.ignoreGate=false;c.flags.resume=true;dep.flags.parkBehind=null;leave(dep);closeInc(I)},
 
- async malfunction(x,z){const X=nearXing(x,z);const I=newInc("Crossing malfunction",X.x,X.z);
+ async malfunction(x,z){const X=nearXing(x,z,X=>!X.passive);const I=newInc("Crossing malfunction",X.x,X.z);
    X.forced=true;step(I,"Gates down, no train (false activation)");await wait(25);
    radio(I,"Caller","civ",`The gates have been down at the ${X.name} railroad crossing for a while and there's no train`,"civ");
    const u=await assign(I);D(I,`${u}, possible crossing malfunction ${X.name} at the tracks, notify N S`);radio(I,"Dispatch","dispatch",`Norfolk Southern, crossing ${X.id.split("").join(" ")} reported gates down with no train`,"disp");
@@ -731,17 +735,17 @@ const INC={
    const ids=routeThrough(x,z,250,600);const R=mkRoute(ids);const sx=sOfPoint(R,x,z);
    const c=spawnCar(ids,{s:Math.max(0,sx-120),v:24,type:pick(["sedan","pickup","suv"])});c.keep=true;c.drv=1.6;c.flags.ignoreSig=false;I.follow=c;
    const st=nearestNode(x,z);const dep=spawnCar([st],{type:"sheriff",park:true});dep.name=nextCall();dep.arrived=true;dep.v=0;dep.parkLane=5;dep.inc=I;I.units.push(dep);
-   step(I,"Deputy running radar…");await until(()=>Math.hypot(c.x-dep.x,c.z-dep.z)<25||!cars.includes(c),90);
+   step(I,"Deputy running radar…");let md=1e9;await until(()=>{if(!cars.includes(c))return true;const d=Math.hypot(c.x-dep.x,c.z-dep.z);md=Math.min(md,d);return d<45||(md<90&&d>md+10)},90);
    const mph=Math.round(c.v/MPH);U(I,dep,`Clocked one at ${mph} in a ${Math.round(c.R.lim[c.seg-1]/MPH)}, I'll be out with it`);step(I,`Radar: ${mph} mph`);
-   dep.park=false;dep.arrived=false;dep.emerg=true;dep.code3=true;dep.R=mkRoute(dijkstra(nearestNode(dep.x,dep.z),nearestNode(c.x,c.z))||[st]);dep.s=0;dep.seg=1;
-   await until(()=>dep.arrived||dep.s>=dep.R.len-1,40);dep.flags.chase=c;I.follow=dep;
+   dep.park=false;dep.arrived=false;dep.emerg=true;dep.code3=true;dep.R=mkRoute(dijkstra(nearestNode(dep.x,dep.z),nearestNode(c.x+c.dx*60,c.z+c.dz*60))||[st]);dep.s=0;dep.seg=1;dep.drv=1.6;dep.flags.chase=c;I.follow=dep;
    if(!await catchUp(dep,c,180)){leave(dep);return closeInc(I,"Lost the vehicle")}
-   c.flags.pullOver=true;c.drv=1;U(I,dep,`10-38, ${ROADAT(c.x,c.z)}, tag ${plate()}`);step(I,"Traffic stop");await until(()=>c.v<.2,40);dep.flags.chase=null;dep.flags.parkBehind=c;dep.code3=false;
+   c.flags.pullOver=true;c.drv=1;U(I,dep,`10-38, ${ROADAT(c.x,c.z)}, tag ${plate()}`);step(I,"Traffic stop");if(Math.random()<.25&&!await fleeChase(I,c,dep)){leave(dep);return closeInc(I,"Suspect got away")}await until(()=>c.v<.2,40);dep.flags.chase=null;dep.flags.parkBehind=c;dep.code3=false;
+   if(I.fled){step(I,"Arrested — fleeing and eluding (OCGA 40-6-395)");U(I,dep,"One in custody for fleeing, start me a wrecker");const t=await respond(I,"tow",c.x,c.z,{name:"Wrecker",code3:false,lane:2});await wait(12);removeCar(c);leave(t);dep.flags.parkBehind=null;leave(dep);return closeInc(I,"Transported to jail")}
    step(I,"License / registration / insurance");await wait(15);step(I,"Wants check");D(I,`${dep.name}, valid, no wants`);await wait(10);
    step(I,pick(["Warning issued","Citation issued (OCGA 40-6-181)"]));await wait(25);U(I,dep,"10-8");c.flags.pullOver=false;c.flags.resume=true;dep.flags.parkBehind=null;leave(dep);closeInc(I)},
 };
 function trainBlocks(X){for(const T of trains){if(T.L!==X.L)continue;const d=(X.rs-T.head)*T.dir;if(d<Math.max(20,T.v*7)&&d>-(T.length+6))return true}return false}
-function nearXing(x,z){let b=XS,bd=1e9;for(const X of XINGS){const d=Math.hypot(X.x-x,X.z-z);if(d<bd){bd=d;b=X}}return b}
+function nearXing(x,z,f){let b=XS,bd=1e9;for(const X of XINGS){if(f&&!f(X))continue;const d=Math.hypot(X.x-x,X.z-z);if(d<bd){bd=d;b=X}}return b}
 const RECENT=[],PLATEDB=new Map();const rawPlate=()=>{const L="ABCDEFGHJKLMNPRSTUVWXYZ";return [0,1,2].map(()=>L[Math.random()*23|0]).join("")+" "+(1000+Math.random()*9000|0)};
 const plate=()=>{const p=rawPlate();PLATEDB.set(p,0);RECENT.unshift(p);if(RECENT.length>20)RECENT.pop();return p};
 
@@ -794,14 +798,14 @@ function updateCars(dt){
     // controls
     if(!c.emerg)for(const k of c.R.ctrl){const d=k.s-S;if(d<-3||d>140)continue;
       if(k.t=="x"){const X=k.x,dl=d-10.5;
-        const lit=X.want||X.gate<Math.PI/2-.05||X.lightT>0;
+        const lit=X.want||X.gate<Math.PI/2-.05||X.lightT>0;if(X.passive&&dl>-2&&dl<30&&!c.emerg)vmax=Math.min(vmax,5.5);
         if(lit&&dl>-1.5&&!c.flags.ignoreGate&&!(X.flagger&&c.flagOk===X)){stopAt=Math.min(stopAt,dl);if(dl<25)rule("stop")}
         if(X.flagger&&lit&&dl>-1.5&&c.flagOk!==X){if(c.v<.3&&dl<2){c.flagT=(c.flagT||0)+dt;if(c.flagT>3&&!cars.some(o=>o.flagOk===X&&Math.hypot(o.x-X.x,o.z-X.z)<20)){c.flagOk=X;c.flagT=0}}}
         if((c.type=="bus"||c.type=="tanker")&&!c.done[k.s]&&dl>-1.5){stopAt=Math.min(stopAt,dl);if(dl<1.5&&c.v<.3){c.wait+=dt;rule("bus");if(c.wait>(c.type=="bus"?5:3.5)){c.done[k.s]=1;c.wait=0}}}
         if(dl>-1.5&&dl<30&&leader&&gap<d+16-c.len/2&&leader.v<3&&!c.flags.stallAt){stopAt=Math.min(stopAt,dl);if(dl<8)rule("storage")}
         if(c.flags.stallAt&&Math.abs(c.flags.stallAt-k.s)<2&&d<1){c.stalled=true;c.v=0}}
-      else if(k.t=="sig"&&!c.flags.ignoreSig){const st=sigState(k.g,k.dx,k.dz),dl=d-8;if(dl>-1&&(st=="R"||(st=="Y"&&dl>c.v*1.4))){stopAt=Math.min(stopAt,dl);if(dl<15)rule(k.g.phase>=6?"preempt":"sig")}}
-      else if(k.t=="stop"&&!c.done[k.s]&&!c.flags.flee){const dl=d-2.5;if(dl>-1){stopAt=Math.min(stopAt,dl);if(dl<1.2&&c.v<.3){c.wait+=dt;rule("stopsign");if(c.wait>1.8){c.done[k.s]=1;c.wait=0}}}}}
+      else if(k.t=="sig"&&!c.flags.ignoreSig){const st=sigState(k.g,k.dx,k.dz),dl=d-8;if(st=="F"){if(dl>-1&&!c.done["f"+k.s]){stopAt=Math.min(stopAt,dl);if(dl<1.5&&c.v<.4){c.wait+=dt;if(dl<10)rule("dark");if(c.wait>(k.g.cop?.5:1.8)){c.done["f"+k.s]=1;c.wait=0}}}}else if(dl>-1&&(st=="R"||(st=="Y"&&dl>c.v*1.4))){stopAt=Math.min(stopAt,dl);if(dl<15)rule(k.g.phase>=6?"preempt":"sig")}}
+      else if(k.t=="stop"&&!c.done[k.s]&&!c.flags.flee&&!k.node.signDown){const dl=d-2.5;if(dl>-1){stopAt=Math.min(stopAt,dl);if(dl<1.2&&c.v<.3){c.wait+=dt;rule("stopsign");if(c.wait>1.8){c.done[k.s]=1;c.wait=0}}}}}
     if(!c.flags.ignoreGate&&!c.flags.stallAt){c.trainWait=false;for(const k of c.R.ctrl){if(k.t!="x")continue;const d=k.s-S;if(d<-3||d>60)continue;const dl=d-(c.emerg?8:10.5);if(dl>-1.5&&trainBlocks(k.x)){stopAt=Math.min(stopAt,dl);c.trainWait=true}break}}
     if(c.flags.brakeAt&&S>c.flags.brakeAt-8){stopAt=Math.min(stopAt,c.flags.brakeAt-S)}
     // emergency yield: civilians pull right & stop when siren approaches from behind
@@ -838,10 +842,27 @@ function updateCars(dt){
   // keep traffic level
   const want=IDLE_LIMIT[OPT.traffic];const civ=cars.filter(c=>!c.inc&&!c.emerg&&c.type!="sheriff").length;
   if(civ<want&&Math.random()<dt*2.5)newTrafficCar()}
+// ---------- car body physics: roll in turns, nose dive on brakes, drifts, tire smoke + skid marks ----------
+var SKID=[],skidI=0,skidG=null,skidM=null;
+function skid(x,z,yaw){if(!skidG){skidG=new THREE.PlaneGeometry(.9,.26);skidM=new THREE.MeshBasicMaterial({color:0x151515,transparent:true,opacity:.5,depthWrite:false})}
+  let m=SKID[skidI];if(!m){m=new THREE.Mesh(skidG,skidM);m.rotation.order="YXZ";scene.add(m);SKID[skidI]=m}m.position.set(x,.05,z);m.rotation.set(-Math.PI/2,yaw,0);skidI=(skidI+1)%500}
+function bodyMove(c,dt,acc,yr,hot,slideNow){const m=c.mesh,big=c.len>9,k=1-Math.exp(-dt*6);m.rotation.order="YXZ";
+  const lat=yr*Math.abs(c.v),rollT=Math.max(-.09,Math.min(.09,lat*(big?.004:.009))),pitchT=Math.max(-.06,Math.min(.06,acc*(big?.003:.007)));
+  c._roll=(c._roll||0)+(rollT-(c._roll||0))*k;c._pit=(c._pit||0)+(pitchT-(c._pit||0))*k;
+  let dT=0;if(hot&&!big&&Math.abs(yr)>.35&&Math.abs(c.v)>9)dT=Math.max(-.55,Math.min(.55,yr*.45));
+  c._dr=(c._dr||0)+(dT-(c._dr||0))*(1-Math.exp(-dt*(dT?4:2.5)));
+  if(c.crashed||c.stalled){c._roll*=.9;c._pit*=.9;c._dr=0}
+  m.rotation.y+=c._dr;m.rotation.x=c._roll;m.rotation.z=c._pit;
+  const slide=slideNow||Math.abs(c._dr)>.12,hard=acc<-6&&Math.abs(c.v)>4;
+  if((slide||hard)&&!c.crashed){c._sk=(c._sk||0)+dt;if(c._sk>.05){c._sk=0;const fx=Math.cos(-m.rotation.y),fz=Math.sin(-m.rotation.y),bx=c.x-fx*c.len*.33,bz=c.z-fz*c.len*.33,sx=-fz*.8,sz=fx*.8;
+    skid(bx+sx,bz+sz,m.rotation.y);skid(bx-sx,bz-sz,m.rotation.y);if(slide&&typeof part=="function"&&Math.random()<.7)part(bx,.35,bz,0xd6d6d6,.45,rand(1.2,2.4),rand(-.6,.6),rand(.4,.9),rand(-.6,.6),rand(.5,1))}}}
+function carDyn(c){const dt=simT-(c._t??simT);c._t=simT;if(dt<=0||dt>.5){c._v=c.v;c._y=c.yaw;return}
+  const acc=(c.v-(c._v??c.v))/dt;c._v=c.v;let dy=c.yaw-(c._y??c.yaw);dy=Math.atan2(Math.sin(dy),Math.cos(dy));c._y=c.yaw;
+  bodyMove(c,dt,acc,dy/dt,c.flags.flee||c.flags.chase||c.code3,false)}
 function place(c){pose(c);
   c.mesh.position.set(c.x,0,c.z);const ty=Math.atan2(-c.dz,c.dx);if(c.yaw==null)c.yaw=ty;let dy=ty-c.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));c.yaw+=dy*.3;let yaw=c.yaw;if(c.crashed&&!c.spun){c.spun=rand(-.35,.35)}if(c.spun)yaw+=c.spun;c.mesh.rotation.y=yaw;
   const bar=c.mesh.userData.bar;if(bar){const on=c.code3||(c.park&&c.arrived&&c.inc&&!c.inc.done)||c.flags.parkBehind;const ph=Math.floor(simT*5)%2;bar[0].color.setHex(on&&ph?0xff2020:0x330000);bar[1].color.setHex(on&&!ph?(c.type=="sheriff"?0x2050ff:0xff2020):0x000033)}
-  const L=c.mesh.userData.L;if(L){const brake=c.v<.5||c.lastV>c.v+.05;L.tl.color.setHex(c.hazard&&Math.floor(simT*2)%2?0xff8800:brake?0xff2020:0x8a0000);L.hl.color.setHex(OPT.night?0xffffff:0xd8d2c0)}c.lastV=c.v}
+  const L=c.mesh.userData.L;if(L){const brake=c.v<.5||c.lastV>c.v+.05;L.tl.color.setHex(c.hazard&&Math.floor(simT*2)%2?0xff8800:brake?0xff2020:0x8a0000);L.hl.color.setHex(OPT.night?0xffffff:0xd8d2c0)}c.lastV=c.v;carDyn(c)}
 
 // =====================================================================
 //  main loop
@@ -879,17 +900,17 @@ function simStep(dt){simT+=dt;
   for(const X of XINGS){let want=X.forced;
     for(const T of trains){if(T.L!==X.L)continue;const d=(X.rs-T.head)*T.dir;if(d<Math.max(150,T.v*28)&&d>-(T.length+6)){if(d<T.v*28||d<0||T.v<1&&d<40)want=true}}
     if(want&&!X.want){X.lightT=0.001}X.want=want;
-    if(want){X.lightT+=dt;if(X.lightT>4)X.gate=Math.max(0,X.gate-dt*.16)}
+    if(want){X.lightT+=dt;if(X.lightT>4&&!X.passive)X.gate=Math.max(0,X.gate-dt*.16)}
     else{X.gate=Math.min(Math.PI/2,X.gate+dt*.2);if(X.gate>=Math.PI/2-.001)X.lightT=0;else X.lightT+=dt}
     const on=X.lightT>0,ph=Math.floor(simT*1.8)%2;
     X.arms.forEach(a=>a.rotation.z=X.gate);X.lamps.forEach(([a,b,g])=>{a.color.setHex(on&&ph?0xff1a1a:0x2a0000);b.color.setHex(on&&!ph?0xff1a1a:0x2a0000);g.color.setHex(on&&ph?0xff1a1a:0x330000)})}
   // signal + preemption
-  for(const g of SIGS){g.t+=dt;const pre=g.X&&g.X.want;
+  for(const g of SIGS){if(g.out){for(const h of g.heads){h.ls[0].color.setHex(0x2a0a0a);h.ls[1].color.setHex(0x2a1a00);h.ls[2].color.setHex(0x0a2a10)}continue}g.t+=dt;const pre=g.X&&g.X.want;
     if(pre&&!g.preempt){g.preempt=true;g.phase=6;g.t=0}
     if(g.preempt){if(g.phase==6&&g.t>14){g.phase=7;g.t=0}if(!pre){g.preempt=false;g.phase=0;g.t=0}}
     else if(g.t>PH[g.phase]){g.t=0;g.phase=(g.phase+1)%6}
     for(const h of g.heads){const s=sigState(g,h.dx,h.dz);h.ls[0].color.setHex(s=="R"?0xff2a2a:0x2a0a0a);h.ls[1].color.setHex(s=="Y"?0xffb000:0x2a1a00);h.ls[2].color.setHex(s=="G"?0x22ee66:0x0a2a10)}}
-  updateCars(dt);chaosTick(dt);
+  updateCars(dt);chaosTick(dt);probTick(dt);
   // trains schedule
   nextTrain-=dt;if(nextTrain<=0&&OPT.trains!="off"&&!holdTrains){{const L=pickLine(),on=trains.filter(T=>T.L===L);if(on.length<2&&!on.some(T=>Math.abs(T.head-L.tgt)<2600))spawnTrain(undefined,{L})}nextTrain=OPT.trains=="frequent"?rand(60,120):rand(180,420)}
   if((OPT.randomInc||OPT.dispatcher)&&!trains.some(T=>T.replay)){randT-=dt;if(randT<=0){randT=OPT.dispatcher?rand(50,110):OPT.nightShift?rand(60,140):rand(120,260);const k=pick(randPool());const n=pick([...NODES.values()].filter(n=>Math.hypot(n.x,n.z)<300&&mainNode(n)));INC[k](n.x,n.z)}}
@@ -915,10 +936,10 @@ function status(){const act=incs.filter(i=>!i.done);const t=trains.filter(T=>T.L
   ${SIGXS()?`<div>Signal @ Veterans Mem Hwy: <b>${["Sweetwater green","Sweetwater yellow","all red","Hwy 78 green","Hwy 78 yellow","all red","TRACK CLEARANCE","preempt hold"][SIGXS().phase]}</b></div>`:""}
   <div style="color:#adbac7">Trains: ${t}</div>${holdTrains?'<div class="warn">Railroad holding all trains</div>':""}${youLine()}${focus?`<div style="color:#58a6ff">Focused on #${focus.n} ${focus.type} — <a href="#" onclick="setFocus(null);return false" style="color:#58a6ff">unfocus</a></div>`:""}`}
 let placing=null;
-const TOOLS=[["crash","💥 Crash"],["pursuit","🚨 Pursuit"],["dui","〰️ DUI"],["derail","🚂 Derail"],["robbery","💰 Robbery"],["speeder","🚓 Speeder stop"],["stalled","🚗 Stalled on tracks"],["gaterunner","⛔ Gate runner"],["malfunction","⚠ Gate malfunction"],["blocked","🛑 Train blocks crossing"],["pileup","💥💥 Pileup"],["tankerfire","🔥 Tanker fire"],["carfire","🔥 Car fire"]];
+const TOOLS=[["crash","💥 Crash"],["pursuit","🚨 Pursuit"],["dui","〰️ DUI"],["derail","🚂 Derail"],["robbery","💰 Robbery"],["speeder","🚓 Speeder stop"],["stalled","🚗 Stalled on tracks"],["gaterunner","⛔ Gate runner"],["malfunction","⚠ Gate malfunction"],["blocked","🛑 Train blocks crossing"],["pileup","💥💥 Pileup"],["tankerfire","🔥 Tanker fire"],["carfire","🔥 Car fire"],["sigout","⚡ Lights out"],["redlight","🚦 Red-light crash"],["stopsign","🛑 Stop sign down"],["flood","🌊 Flooded road"],["laneblock","🚗 Broken-down car"]];
 $("tools").innerHTML=TOOLS.map(([k,l])=>`<button data-k="${k}">${l}</button>`).join("")+`<button data-t="w">🚆 Train ◀</button><button data-t="e">🚆 Train ▶</button><button data-home>🦅 Eagle view</button><button data-x="chaos" id="chaosBtn">🔥 CHAOS</button><button data-x="drive">🚔 Drive</button><button data-x="cam">📹 Cam</button><button data-x="mdt">💻 MDT</button>`;
 $("tools").onclick=e=>{const b=e.target.closest("button");if(!b)return;AC();if(b.dataset.x)return xBtn(b.dataset.x);
-  if(b.dataset.k){document.body.classList.remove("sheet");placing=placing===b.dataset.k?null:b.dataset.k;[...$("tools").children].forEach(x=>x.classList.toggle("on",x.dataset.k===placing));$("tip").style.display=placing?"block":"none";$("tip").textContent=/stalled|gaterunner|malfunction|blocked/.test(placing||"")?"Click near a crossing":/derail/.test(placing||"")?"Click on the railroad":"Click a spot on a road"}
+  if(b.dataset.k){document.body.classList.remove("sheet");placing=placing===b.dataset.k?null:b.dataset.k;[...$("tools").children].forEach(x=>x.classList.toggle("on",x.dataset.k===placing));$("tip").style.display=placing?"block":"none";$("tip").textContent=/stalled|gaterunner|malfunction|blocked/.test(placing||"")?"Click near a crossing":/derail/.test(placing||"")?"Click on the railroad":/sigout|redlight/.test(placing||"")?"Click near a traffic light":/stopsign/.test(placing||"")?"Click near a stop sign (Places tab lists them)":"Click a spot on a road"}
   if(b.dataset.t)spawnTrain(b.dataset.t=="w"?1:-1);
   if(b.dataset.home!=null){if(camMode)exitCam();setFocus(null);controls.target.set(0,0,0);camera.position.set(80,420,300)}};
 let downXY=null;
@@ -931,7 +952,7 @@ renderer.domElement.addEventListener("pointerup",e=>{if(!downXY||Math.hypot(e.cl
 function setFocus(I){focus=I;document.querySelectorAll("#radio div").forEach(d=>d.classList.toggle("dim",!!I&&+d.dataset.inc!==(I&&I.n)));
   if(I){rq.length=0;const d=camDist(controls.target.x,controls.target.z);if(d>160){const f=focusTarget(I);controls.target.set(f.x,0,f.z);camera.position.set(f.x+40,70,f.z+60)}}uiDirty=true}
 window.setFocus=setFocus;
-let tab="calls";const TABS={calls:"Calls",dispatch:"Dispatch",history:"Real calls",toggles:"Toggles",rules:"Rules",voices:"Voices"};
+let tab="calls";const TABS={calls:"Calls",dispatch:"Dispatch",history:"Places",toggles:"Toggles",rules:"Rules",voices:"Voices"};
 $("tabs").innerHTML=Object.entries(TABS).map(([k,v])=>`<button data-tab="${k}">${v}</button>`).join("");
 $("menuBtn").onclick=()=>{document.body.classList.toggle("sheet");drawTab()};
 renderer.domElement.addEventListener("pointerdown",()=>document.body.classList.remove("sheet"));
@@ -1019,11 +1040,11 @@ let thudT=0;function thud(){if(!_ac||performance.now()-thudT<300)return;thudT=pe
 function updPlayer(dt){const k=KEYS,P=PL;
   const thr=k.w||k.arrowup,brk=k.s||k.arrowdown,steer=((k.a||k.arrowleft)?1:0)-((k.d||k.arrowright)?1:0);
   let sp=P.v;if(thr)sp+=(sp<0?10:5.5)*dt;else if(brk)sp-=(sp>.5?10:4)*dt;else sp-=Math.sign(sp)*Math.min(Math.abs(sp),1.3*dt);
-  if(k[" "])sp-=Math.sign(sp)*Math.min(Math.abs(sp),14*dt);
+  const hb=k[" "]&&Math.abs(sp)>7;if(k[" "])sp-=Math.sign(sp)*Math.min(Math.abs(sp),(hb?3.5:14)*dt);
   const off=!roadNear(P.x,P.z);sp=clamp(sp,-8,off?13:46);if(off&&sp>13)sp-=8*dt;
-  P.h-=steer*clamp(Math.abs(sp)/5,0,1)*(1.8-Math.min(1.1,Math.abs(sp)/32))*Math.sign(sp||1)*dt;
+  const h0=P.h,v0=P.v;P.h-=steer*clamp(Math.abs(sp)/5,0,1)*(1.8-Math.min(1.1,Math.abs(sp)/32))*(hb?1.7:1)*Math.sign(sp||1)*dt;
   const fx=Math.cos(P.h),fz=Math.sin(P.h);
-  const wet=OPT.rain,grip=wet&&OPT.hydro?(Math.abs(sp)>19?1.1:3.2):wet?5.5:9;
+  const wet=OPT.rain,grip=hb?1.2:wet&&OPT.hydro?(Math.abs(sp)>19?1.1:3.2):wet?5.5:9;
   P.vx+=(fx*sp-P.vx)*Math.min(1,grip*dt);P.vz+=(fz*sp-P.vz)*Math.min(1,grip*dt);
   P.slip=Math.abs(P.vx*-fz+P.vz*fx);if(P.slip>3)sp*=1-.5*dt;
   P.x+=P.vx*dt;P.z+=P.vz*dt;P.v=sp;P.dx=fx;P.dz=fz;
@@ -1032,7 +1053,7 @@ function updPlayer(dt){const k=KEYS,P=PL;
     if(pa>0&&pl>0){if(pl<pa){P.x+=-o.dz*Math.sign(lat||1)*pl;P.z+=o.dx*Math.sign(lat||1)*pl}else{P.x+=o.dx*Math.sign(al||1)*pa;P.z+=o.dz*Math.sign(al||1)*pa}
       if(Math.abs(P.v)>5)thud();P.v*=.3;P.vx*=.3;P.vz*=.3}}
   {const t=P.x,u=P.z;P.x=clamp(P.x,BND.x0,BND.x1);P.z=clamp(P.z,BND.z0,BND.z1);if(t!==P.x||u!==P.z)P.v=0}
-  P.mesh.position.set(P.x,0,P.z);P.mesh.rotation.y=Math.atan2(-fz,fx);
+  P.mesh.position.set(P.x,0,P.z);P.mesh.rotation.y=Math.atan2(-fz,fx);{let dy=P.h-h0;bodyMove(P,dt,(P.v-v0)/Math.max(dt,1e-3),-dy/Math.max(dt,1e-3),false,P.slip>2.6)}
   const bar=P.mesh.userData.bar,ph=Math.floor(simT*5)%2;bar[0].color.setHex(P.code3&&ph?0xff2020:0x330000);bar[1].color.setHex(P.code3&&!ph?0x2050ff:0x000033);
   const L=P.mesh.userData.L;L.tl.color.setHex(brk||k[" "]?0xff2020:0x8a0000);L.hl.color.setHex(OPT.night?0xffffff:0xd8d2c0);glow(P);
   // arriving at calls
@@ -1041,7 +1062,7 @@ function updPlayer(dt){const k=KEYS,P=PL;
   if(P.code3&&!P.pulled){let tgt=null;for(const o of cars){if(o===P||o.inc||o.emerg||o.crashed||o.park||o.slide||o.type=="sheriff")continue;const dx=o.x-P.x,dz=o.z-P.z,al=dx*fx+dz*fz;if(al<4||al>28||Math.abs(dx*-fz+dz*fx)>3||o.dx*fx+o.dz*fz<.6)continue;tgt=o;break}
     P.behindT=tgt&&tgt===P.lastT?P.behindT+dt:0;P.lastT=tgt;
     if(tgt&&P.behindT>1.5){P.pulled=tgt;tgt.keep=true;tgt.flags.pullOver=true;tgt.plate??=rawPlate();RECENT.unshift(tgt.plate);radio(null,UNIT_ME+" (you)","d0",`Dispatch, three ninety nine, ten thirty eight, ${ROADAT(tgt.x,tgt.z)}, tag ${tgt.plate}`,"unit");
-      setTimeout(()=>D(null,`${UNIT_ME}, ${isStolen(tgt.plate)?"use caution, that tag comes back stolen":"tag comes back on the MDT"}`),2500);toast("Traffic stop! Open 💻 MDT to run it");}}
+      setTimeout(()=>D(null,`${UNIT_ME}, ${isStolen(tgt.plate)?"use caution, that tag comes back stolen":"tag comes back on the MDT"}`),2500);toast("Traffic stop! Open 💻 MDT to run it");if(Math.random()<(isStolen(tgt.plate)?.5:.18))setTimeout(()=>{if(PL&&PL.pulled===tgt&&cars.includes(tgt)){PL.pulled=null;tgt.flags.pullOver=false;tgt.flags.flee=tgt.flags.ignoreSig=true;tgt.drv=1.7;tgt.keep=true;toast("🚨 He's running! Chase him!");radio(null,UNIT_ME+" (you)","d0",`Dispatch, three ninety nine, vehicle failing to stop, tag ${tgt.plate}, I'm in pursuit`,"unit");setTimeout(()=>{if(cars.includes(tgt)&&!tgt.flags.pullOver){tgt.flags.flee=tgt.flags.ignoreSig=false;tgt.drv=1;tgt.keep=false}},90000)}},rand(2500,4500));}}
   if(P.pulled&&(!cars.includes(P.pulled)||Math.hypot(P.pulled.x-P.x,P.pulled.z-P.z)>90))releaseStop()}
 function releaseStop(t){const o=PL&&PL.pulled;if(!o)return;PL.pulled=null;o.flags.pullOver=false;o.flags.resume=true;o.keep=false;if(t)radio(null,UNIT_ME+" (you)","d0",t,"unit")}
 async function arrestStop(){const o=PL&&PL.pulled;if(!o)return;PL.pulled=null;const I=newInc("Stolen vehicle (your stop)",o.x,o.z);I.units.push(PL);I.youOn=true;o.inc=I;step(I,"Felony stop — tag came back stolen");
@@ -1133,9 +1154,9 @@ const HIST=[
  {date:"1998-12-07",hr:8,ampm:"AM",user:"Truck-trailer",veh:"semi",pos:"Trapped on crossing by traffic",act:"Stopped on crossing",mode:"trapped",mph:36,inj:0,temp:60,vis:"Day",wx:"Cloudy",train:"NS freight",narr:""},
  {date:"1988-04-18",hr:10,ampm:"AM",user:"Truck-trailer",veh:"semi",pos:"Stalled or stuck on crossing",act:"Stopped on crossing",mode:"stall",mph:45,inj:0,temp:70,vis:"Day",wx:"Cloudy",train:"NS freight",narr:""},
  {date:"1978-08-27",hr:2,ampm:"AM",user:"Auto",veh:"sedan",pos:"Stopped on crossing",act:"Went around the gate",mode:"around",mph:22,inj:1,temp:90,vis:"Dark",wx:"Clear",train:"Southern Ry freight",narr:""}];
-function showCard(r){$("card").innerHTML=`<div class="row" style="margin:0"><b style="color:#e3b341">FRA accident record · crossing 726570V</b><button id="cardX">✕</button></div>
+function showCard(r){$("card").innerHTML=`<div class="row" style="margin:0"><b style="color:#e3b341">FRA accident record · crossing ${r.xid||"726570V"}</b><button id="cardX">✕</button></div>
   <div style="font-size:15px;font-weight:700">${r.date} (${r.ampm})</div><div>${r.user} — ${r.pos}${r.act&&r.act!==r.pos?` · ${r.act}`:""}</div>
-  <div>Train: ${r.train} at ${r.mph} mph · ${r.wx}, ${r.vis}, ${r.temp}°F</div><div>Injured: ${r.inj} · Killed: 0</div>${r.narr?`<i>“${r.narr}”</i>`:`<i>No narrative on file for this one.</i>`}
+  <div>Train: ${r.train} at ${r.mph} mph · ${r.wx}, ${r.vis}, ${r.temp}°F</div><div>Injured: ${r.inj} · Killed: ${r.kil||0}</div>${r.narr?`<i>“${r.narr}”</i>`:`<i>No narrative on file for this one.</i>`}
   <div style="color:#7d8590;font-size:11px;margin-top:6px">Replay recreated from the FRA record. Exact positions + timing are approximate.</div>`;$("card").classList.add("on");$("cardX").onclick=()=>$("card").classList.remove("on")}
 function hitCar(c,T,glance,X=XS){c.stalled=false;c.flags.stallAt=null;const r=railAt(X.rs,X.L),fx=r.dx*T.dir,fz=r.dz*T.dir,sd=Math.sign((c.x-r.x)*-fz+(c.z-r.z)*fx)||1;
   startSlide(c,{spin:rand(1.5,3.5)*pick([-1,1]),fr:glance?5:3.4});const along=T.v*(glance?.25:.55),side=glance?rand(1.5,3):rand(4,7);c.slide.vx=fx*along-fz*side*sd;c.slide.vz=fz*along+fx*side*sd;
@@ -1154,7 +1175,7 @@ Object.assign(INC,{
    await wait(5);const u2=nextCall(),hs=pickSpawn(sus.x,sus.z,250,600);const hunt=spawnCar(dijkstra(hs,nearestNode(sus.x,sus.z))||[hs],{type:"sheriff",emerg:true});
    hunt.name=u2;hunt.code3=true;hunt.inc=I;I.units.push(hunt);hunt.flags.chase=sus;hunt.drv=1.5;radio(I,u2,"d1","10-4, joining the pursuit","unit");step(I,"Second unit joins");
    spawnHeli(sus);await wait(6);radio(I,"Air 1","d2",`Air 1 is overhead, I've got the ${col} ${sus.type}, units can back off a little`,"unit");step(I,"Air 1 overhead, calling out turns");
-   (async()=>{while(!I.done&&HELI&&!sus.flags.pullOver){await wait(16);if(I.done||!HELI||sus.flags.pullOver)break;radio(I,"Air 1","d2",`Air 1, suspect's doing about ${Math.round(sus.v/MPH)} on ${ROADAT(sus.x,sus.z)}`,"unit")}})();
+   (async()=>{while(!I.done&&HELI&&!sus.flags.pullOver){await wait(16);if(I.done||!HELI||sus.flags.pullOver)break;radio(I,"Air 1","d2",sus.v<2?`Air 1, suspect's stopped on ${ROADAT(sus.x,sus.z)}, units move in`:`Air 1, suspect's doing about ${Math.round(sus.v/MPH)} on ${ROADAT(sus.x,sus.z)}`,"unit")}})();
    // perimeter + spike strip ahead of the suspect
    const per=[];for(const a of[420,640]){const s=Math.min(sus.s+a,sus.R.len-5);if(s>sus.s+150){const p=at(sus.R,s);per.push(respond(I,"sheriff",p.x+rand(-60,60),p.z+rand(-60,60),{name:nextCall()}))}}
    if(per.length){D(I,"Units setting up a perimeter ahead of the pursuit");step(I,"Perimeter units moving into position")}
@@ -1179,7 +1200,7 @@ Object.assign(INC,{
    if(!await catchUp(dep,c,200)){leave(dep);return closeInc(I,"Vehicle not located")}
    if(I.tCall&&!I.tArr){I.tArr=simT;DSTATS.n++;DSTATS.sum+=simT-I.tCall}
    dep.code3=true;U(I,dep,`I've got it, it's all over the road. Lighting it up, tag ${plate()}`);c.flags.pullOver=true;step(I,"Traffic stop");
-   await until(()=>c.v<.2,40);dep.flags.chase=null;dep.flags.parkBehind=c;dep.code3=false;c.flags.weave=false;
+   if(Math.random()<.3&&!await fleeChase(I,c,dep)){leave(dep);return closeInc(I,"Suspect got away")}await until(()=>c.v<.2,40);dep.flags.chase=null;dep.flags.parkBehind=c;dep.code3=false;c.flags.weave=false;
    step(I,"Field sobriety tests");await wait(25);step(I,"Breath test over the legal limit (0.08)");await wait(8);
    U(I,dep,"One in custody for DUI, I'll need a wrecker");step(I,"Driver arrested (OCGA 40-6-391)");
    const t=await respond(I,"tow",c.x,c.z,{name:"Wrecker",code3:false,lane:2});step(I,"Car towed");await wait(15);removeCar(c);leave(t);dep.flags.parkBehind=null;leave(dep);closeInc(I,"Transported to jail, closed")},
@@ -1191,7 +1212,7 @@ Object.assign(INC,{
    const d=await respond(I,"sheriff",I.x,I.z,{name:u});U(I,d,"10-23, one vehicle, driver's okay, no injuries");step(I,"Driver okay — flares out, traffic slowed");I.follow=d;
    await wait(20);U(I,d,"It won't start, go ahead and start me a wrecker");const t=await respond(I,"tow",I.x,I.z,{name:"Wrecker",code3:false,lane:2});step(I,"Wrecker pulls the car out");await wait(18);removeCar(c);leave(t);U(I,d,"Roadway's clear, 10-8");leave(d);closeInc(I)},
 
- async history(x,z,r){r??=pick(HIST);const X=XS;
+ async history(x,z,r,X){X=X||XS;r??=pick(histFor(X).filter(q=>!q.noplay));
    for(const T of [...trains]){T.cars.forEach(c=>scene.remove(c.mesh));trains.splice(trains.indexOf(T),1)}holdTrains=false;nextTrain=1e9;X.forced=false;
    OPT.night=/Dark|Dusk|Dawn/.test(r.vis);OPT.fog=r.wx=="Fog";OPT.rain=false;applyEnv();setHour(r.hr);showCard(r);
    const I=newInc(`Real call: ${r.date}`,X.x,X.z);step(I,`FRA record: ${r.user}, ${r.pos.toLowerCase()}`);
@@ -1200,39 +1221,54 @@ Object.assign(INC,{
    const c=spawnCar(ids,{s:Math.max(0,sx-(r.mode=="stall"||r.mode=="trapped"?70:95)),v:9,type:r.veh});c.keep=true;c.inc=I;I.follow=c;const jam=[];let T;
    if(r.mode=="trapped"){for(const o of[14,21]){const j=spawnCar(ids,{s:sx+o+(r.veh=="semi"?8:0),v:0,type:pick(["sedan","suv","pickup"])});j.flags.wait=1e9;j.lane=c.lane;j.lateral=c.lateral;j.keep=true;jam.push(j)}step(I,"Traffic backed up past the tracks")}
    if(r.mode=="stall"||r.mode=="trapped"){c.flags.stallAt=sx;await until(()=>c.stalled,60);if(!c.stalled&&cars.includes(c)){c.s=sx;c.v=0;c.stalled=true;pose(c)}step(I,r.mode=="trapped"?"Vehicle trapped ON the tracks by traffic":r.empty?"SUV left sitting on the tracks — nobody inside":"Vehicle stopped ON the tracks");
-     if(!r.empty)radio(I,"Driver","civ",r.mode=="trapped"?"I can't move, the cars in front of me won't go and I'm on the tracks":"My car's stuck on the tracks on Sweetwater","civ");
+     if(!r.empty)radio(I,"Driver","civ",r.mode=="trapped"?"I can't move, the cars in front of me won't go and I'm on the tracks":`My car's stuck on the tracks on ${X.name}`,"civ");
      T=mkT(26);step(I,`${r.train} coming at ${r.mph} mph`);I.follow=T.cars[0];
      if(!r.empty){await wait(14);step(I,"Driver gets out and runs clear");c.hazard=true}}
-   else{T=mkT(45);step(I,`${r.train} coming at ${r.mph} mph — gates come down`);await until(()=>X.gate<.3,70);
+   else{T=mkT(45);step(I,`${r.train} coming at ${r.mph} mph — ${X.passive?"no gates here, just a crossbuck":"gates come down"}`);await until(()=>X.passive?(X.rs-T.head)*T.dir<T.v*16:X.gate<.3,70);
      if(r.mode=="around"){c.flags.ignoreGate=true;c.flags.stallAt=sx;step(I,`Driver ${r.act.toLowerCase()}`);rule("gate");await until(()=>c.stalled,30);if(!c.stalled&&cars.includes(c)){c.s=sx;c.v=0;c.stalled=true;pose(c)}step(I,"…and stops ON the tracks");I.follow=T.cars[0]}
-     else{await until(()=>c.v<.3,40);await until(()=>(X.rs-T.head)*T.dir/Math.max(1,T.v)<=(sx-c.s+2)/2.2,60);c.flags.ignoreGate=true;c.drv=2.2/((c.R.lim[c.seg-1]||11));step(I,"Driver goes through the gate at ~5 mph");rule("gate");I.follow=T.cars[0]}}
+     else{await until(()=>c.v<.3,40);await until(()=>(X.rs-T.head)*T.dir/Math.max(1,T.v)<=(sx-c.s+2)/((r.vmph||5)*MPH),60);c.flags.ignoreGate=true;c.drv=(r.vmph||5)*MPH/((c.R.lim[c.seg-1]||11));step(I,r.mode=="crawl"?"Driver goes through the gate at ~5 mph":X.passive?"Driver pulls out onto the tracks":/did not stop/i.test(r.act)?"Driver doesn't stop":"Driver stops… then goes");rule("gate");I.follow=T.cars[0]}}
    await until(()=>(T.head-X.rs)*T.dir>-1.5,90);if((T.head-X.rs)*T.dir<=-1.5){T.head=X.rs-T.dir*T.v*4;T.v=Math.max(T.v,v);await until(()=>(T.head-X.rs)*T.dir>-1.5,20)}
    hitCar(c,T,r.mode=="crawl",X);T.emerg=true;I.follow=c;step(I,r.mode=="crawl"?"Train clips the car — near miss":"IMPACT — train strikes the vehicle");
-   radio(I,"Engineer","eng",`Emergency, emergency, ${r.amtrak?"Amtrak nineteen":T.id}, we just ${r.mode=="crawl"?"had a near miss with":"struck"} a vehicle at the Sweetwater crossing, milepost 652`,"rr");
-   radio(I,"NS Dispatch","rr","Copy emergency. All trains East End District stop and hold, notifying Douglas County","rr");holdTrains={rs:X.rs};
+   radio(I,"Engineer","eng",`Emergency, emergency, ${r.amtrak?"Amtrak nineteen":T.id}, we just ${r.mode=="crawl"?"had a near miss with":"struck"} a vehicle at the ${X.name} crossing, milepost ${X.fra?X.fra.mp:"652"}`,"rr");
+   radio(I,"NS Dispatch","rr",`Copy emergency. All trains ${X.L.name.replace(/^NS /,"")} stop and hold, notifying Douglas County`,"rr");holdTrains={rs:X.rs,L:X.L};
    const pull=(async()=>{await until(()=>T.v<.2,120);await wait(25);radio(I,"NS Dispatch","rr",`${r.amtrak?"Amtrak nineteen":T.id}, crew's checked the scene, pull ahead and clear the crossing`,"rr");step(I,"Train pulls ahead to clear the crossing");
      T.emerg=false;T.vmax=4;T.stop={s:X.rs+T.dir*(T.length+25),t:1e9,done:false};await until(()=>T.v<.2&&(T.head-T.length*T.dir-X.rs)*T.dir>15,240)})();
-   const u=await assign(I);D(I,`${u}, train versus vehicle, Sweetwater Road at the tracks${r.inj?", one injured, EMS en route":", no injuries reported"}`);step(I,`Deputy ${u} dispatched${r.inj?" + EMS":""}`);
+   const u=await assign(I);D(I,`${u}, train versus vehicle, ${X.name} at the tracks${r.inj?", one injured, EMS en route":", no injuries reported"}`);step(I,`Deputy ${u} dispatched${r.inj?" + EMS":""}`);
    const p=respond(I,"sheriff",X.x,X.z-26,{name:u}),m=r.inj?respond(I,"medic",c.x,c.z,{name:"Medic 5",lane:3.8}):null;
    const d=await p;U(I,d,"10-23, train versus vehicle, I'm blocking the crossing");step(I,"Deputy on scene, crossing closed");I.follow=d;
    if(m){await m;radio(I,"Medic 5","fire","Medic 5 on scene, one patient, transporting to Wellstar Douglas","unit");step(I,"EMS transports one patient")}
    await pull;
    await wait(8);step(I,r.narr?`FRA narrative: “${r.narr}”`:"Accident report filed with the FRA");await wait(20);
-   const t=await respond(I,"tow",c.x,c.z,{name:"Wrecker",code3:false,lane:2});step(I,"Wrecker removes the vehicle");await wait(16);removeCar(c);jam.forEach(removeCar);leave(t);
+   const t=await soon(respond(I,"tow",c.x,c.z,{name:"Wrecker",code3:false,lane:2}),120);step(I,"Wrecker removes the vehicle");await wait(16);removeCar(c);jam.forEach(removeCar);bye(t);
    radio(I,"NS Dispatch","rr","Crossing inspected, track released, trains resume","rr");step(I,"Track inspected + released");holdTrains=false;X.forced=false;T.stop.done=true;T.vmax=v;T.keep=false;T.replay=false;nextTrain=90;
    U(I,d,"Crossing's open, 10-8");leave(d);if(m){const q=I.units.find(u=>u.type=="medic");q&&leave(q)}OPT.fog=false;applyEnv();closeInc(I,"Replay complete")}
 });
 RULES.hydro=["Hydroplaning","Water builds up under the tires and they lose grip — it can start around 35 mph on a wet road. OCGA 40-6-180: drive at a speed that's safe for the conditions, even under the limit."];
 RULES.dui=["DUI","OCGA 40-6-391 — 0.08 blood alcohol is over the limit for adults (0.02 under 21). Officers use field sobriety tests + a breath test."];
 RULES.blocked[1]="There's no Georgia law that limits how long a train can block a crossing (federal rules preempt it), so deputies detour traffic — here, to the Miller St crossing (726571C).";
-function randPool(){const p=["crash","speeder","malfunction","stalled","gaterunner","robbery","pursuit","dui"];if(OPT.night)p.push("dui","dui");if(OPT.nightShift)p.push("dui","dui","dui","pursuit");return p}
+function randPool(){const p=["crash","speeder","malfunction","stalled","gaterunner","robbery","pursuit","dui","sigout","redlight","stopsign","laneblock"];if(OPT.rain)p.push("flood");if(OPT.night)p.push("dui","dui");if(OPT.nightShift)p.push("dui","dui","dui","pursuit");return p}
 function youLine(){return PL?`<div style="color:#58a6ff">🚔 You (${UNIT_ME}): ${Math.abs(Math.round(PL.v/MPH))} mph · lights ${PL.code3?"ON":"off"}${PL.pulled?" · on a traffic stop":""}</div>`:""}
 
 // ---------- extra tabs ----------
 {const _dt=drawTab;drawTab=function(){if(tab!="dispatch"&&tab!="history")return _dt();[...$("tabs").children].forEach(b=>b.classList.toggle("on",b.dataset.tab==tab));const T=$("tabbody");
-  if(tab=="history"){T.innerHTML=`<div style="color:#7d8590;font-size:12px;margin-bottom:6px">Every accident on file with the FRA for crossing 726570V (S Sweetwater Rd). Hit ▶ to replay one with the real train speed + weather.</div>`+
-    HIST.map((r,i)=>`<div class="inc"><div class="h"><span>${r.date} · ${r.user}</span><button data-h="${i}">▶ Replay</button></div><div style="color:#adbac7;font-size:12px">${r.pos} · ${r.train} @ ${r.mph} mph · ${r.wx}, ${r.vis}${r.inj?` · ${r.inj} injured`:""}</div></div>`).join("");
-    T.onclick=e=>{const i=e.target.dataset.h;if(i==null)return;AC();if(incs.some(I=>!I.done&&/^Real call/.test(I.type)))return toast("Finish the current replay first");document.body.classList.remove("sheet");INC.history(0,0,HIST[+i]);setFocus(incs[0])};T.onchange=null;return}
+  if(tab=="history"){const xs=XINGS.filter(X=>X.id).map(X=>({X,h:histFor(X)})).sort((a,b)=>b.h.length-a.h.length);
+    T.innerHTML=`<div style="color:#7d8590;font-size:12px;margin-bottom:6px">Every railroad crossing on the map with its real FRA record, worst first. 📍 flies you there, ▾ opens the accidents so you can replay one.</div>`+
+    xs.map(({X,h})=>{const F=X.fra||{},fat=h.filter(r=>r.kil>0).length,open=placeOpen===X.id;
+      return `<div class="inc ${open?"f":""}"><div class="h"><span><b>${X.name}</b> <span style="color:#7d8590;font-size:11px">${X.id}</span></span><span style="white-space:nowrap"><button data-go="${X.id}">📍</button> <button data-open="${X.id}">${open?"▴":"▾"} ${h.length}</button></span></div>
+      <div style="font-size:12px;color:#adbac7">${h.length} accident${h.length==1?"":"s"} on file${fat?` · <span style="color:#f85149">${fat} fatal</span>`:""} · ${X.passive?'<span style="color:#f0883e">NO gates or lights, just a crossbuck</span>':`${F.gates??"?"} gates · ${F.flash??"?"} flashing lights`}</div>
+      <div style="font-size:11px;color:#7d8590">${F.trains??"?"} trains/day · up to ${F.speed??"?"} mph · ${F.aadt?F.aadt.toLocaleString()+" cars/day · ":""}${F.tracks??"?"} track${F.tracks==1?"":"s"} · ${F.sub||""} MP ${F.mp||"?"}</div>
+      ${open?(h.map((r,i)=>`<div class="rule" style="margin-top:4px"><div class="row" style="margin:0"><b>${r.date} · ${r.user}</b>${r.noplay?`<span style="color:#7d8590;font-size:11px">${r.noplay=="fatal"?"fatal · not replayed":"not replayed"}</span>`:`<button data-x="${X.id}" data-h="${i}">▶ Replay</button>`}</div><span style="font-size:12px">${r.pos}${r.act&&r.act!==r.pos?" · "+r.act:""} · train ${r.mph} mph · ${r.wx}, ${r.vis}${r.inj?` · ${r.inj} injured`:""}${r.kil?` · ${r.kil} killed`:""}</span></div>`).join("")||'<div style="color:#7d8590;font-size:12px">No accidents on file 🎉</div>'):""}</div>`}).join("")+
+    Object.keys(window.FRA||{}).filter(id=>!XINGS.some(X=>X.id==id)).map(id=>{const F=FRA[id],pt=PTS.find(q=>q["ref:fra_crossing"]==id),fat=F.acc.filter(r=>r.kil>0).length;
+      return `<div class="inc"><div class="h"><span><b>${F.street}</b> <span style="color:#7d8590;font-size:11px">${id}</span></span>${pt?`<button data-gx="${pt.p[0]}" data-gz="${pt.p[1]}">📍</button>`:""}</div><div style="font-size:12px;color:#adbac7">${F.acc.length} accidents on file${fat?` · <span style="color:#f85149">${fat} fatal</span>`:""} · right at the map edge, so no replays here</div>
+      <div style="font-size:11px;color:#7d8590">${F.trains} trains/day · up to ${F.speed} mph · ${F.gates} gates · ${F.sub} MP ${F.mp}</div></div>`}).join("")+
+    `<h4>Traffic lights</h4>`+SIGS.map((g,i)=>`<div class="row" style="margin:2px 0"><span>${ROADAT(g.x,g.z)}${g.out?' <span style="color:#f85149">⚡ OUT</span>':""}</span><button data-sg="${i}">📍</button></div>`).join("")+
+    `<h4>Stop signs</h4>`+[...STOPSIGNS.keys()].map(id=>{const n=NODES.get(id);return `<div class="row" style="margin:2px 0"><span>${ROADAT(n.x,n.z)}${n.signDown?' <span style="color:#f85149">DOWN</span>':""}</span><button data-st="${id}">📍</button></div>`}).join("");
+    T.onclick=e=>{const b=e.target.closest("button");if(!b)return;AC();const d=b.dataset;
+      if(d.open){placeOpen=placeOpen===d.open?null:d.open;return drawTab()}
+      if(d.go){const X=XINGS.find(x=>x.id==d.go);document.body.classList.remove("sheet");return flyTo(X.x,X.z)}
+      if(d.gx!=null){document.body.classList.remove("sheet");return flyTo(+d.gx,+d.gz)}if(d.sg!=null){const g=SIGS[+d.sg];document.body.classList.remove("sheet");return flyTo(g.x,g.z)}
+      if(d.st!=null){const n=NODES.get(+d.st);document.body.classList.remove("sheet");return flyTo(n.x,n.z)}
+      if(d.h!=null){const X=XINGS.find(x=>x.id==d.x);if(incs.some(I=>!I.done&&/^Real call/.test(I.type)))return toast("Finish the current replay first");document.body.classList.remove("sheet");INC.history(0,0,histFor(X)[+d.h],X);setFocus(incs[0])}};T.onchange=null;return}
   const pend=incs.filter(I=>I.pending),onit=incs.filter(I=>!I.done&&!I.pending),units=CALLS.map(n=>({n,b:busy(n)}));
   T.innerHTML=`<div class="row"><label for="o_dispatcher"><b>Dispatcher mode</b> — calls come in and YOU pick who goes</label><input type="checkbox" id="o_dispatcher" ${OPT.dispatcher?"checked":""}></div>
    <div style="color:#7d8590;font-size:12px">New call every 1–2 min. Closest free unit = fastest response. Leave a caller waiting 45s and they'll call back mad.</div>
@@ -1277,7 +1313,7 @@ function chaosTick(dt){updateFires(dt);const rp=trains.find(T=>T.replay);if(rp)f
   if(!OPT.chaos||rp)return;chaosT-=dt;if(chaosT>0)return;chaosT=rand(5,13);
   const act=incs.filter(i=>!i.done);if(act.length>=12)return;
   const cx=controls.target.x,cz=controls.target.z;if(!chaosNodes||Math.hypot(cx-chaosAt[0],cz-chaosAt[1])>300){chaosAt=[cx,cz];chaosNodes=[...NODES.values()].filter(n=>Math.hypot(n.x-cx,n.z-cz)<900&&mainNode(n))}
-  const pool=["crash","crash","robbery","robbery","pursuit","pursuit","dui","speeder","pileup","pileup","tankerfire","carfire","carfire","carfire"];
+  const pool=["crash","crash","robbery","robbery","pursuit","pursuit","dui","speeder","pileup","pileup","tankerfire","carfire","carfire","carfire","sigout","redlight","redlight","stopsign","laneblock","laneblock"];if(OPT.rain)pool.push("flood","flood");
   if(!act.some(i=>i.xk))pool.push("stalled","gaterunner","malfunction","derail");
   const k=pick(pool),n=pick(chaosNodes.length?chaosNodes:[...NODES.values()].filter(mainNode));
   try{const pr=INC[k](n.x,n.z);if(["stalled","gaterunner","malfunction","derail"].includes(k)&&incs[0])incs[0].xk=true;pr&&pr.catch&&pr.catch(e=>console.warn("chaos",k,e))}catch(e){console.warn("chaos",k,e)}}
@@ -1344,6 +1380,144 @@ Object.assign(INC,{
    const en=await soon(e);if(!en)f.t=Math.min(f.t,50);else radio(I,"Engine 7","fire","Engine 7 on scene, one car fully involved, pulling a line","unit");f.hose=en;step(I,"Firefighters putting it out");
    await until(()=>f.out||f.t<=0,90);radio(I,"Engine 7","fire","Fire's out, nothing left of it","unit");step(I,"Fire out");await wait(25);
    const tow=await respond(I,"tow",c.x,c.z,{name:"Wrecker",code3:false,lane:2});await wait(12);removeCar(c);tow.towing=true;leave(tow);bye(en);bye(dep);closeInc(I)}
+});
+
+// ---------- every crossing real (FRA) + places + road problems + suspects who run ----------
+let placeOpen=null;const HISTX=new Map();
+function histFor(X){if(X===XS){HIST.forEach(r=>r.xid??=X.id);return HIST}if(HISTX.has(X))return HISTX.get(X);const F=X.fra;
+  const out=(F?F.acc:[]).map(a=>{const y=+a.date.slice(0,4),ped=/pedestrian/i.test(a.user);
+    const veh=/trailer/i.test(a.user)?"semi":/pick-up/i.test(a.user)?"pickup":/^truck|van/i.test(a.user)?"van":/other/i.test(a.user)?"suv":"sedan";
+    let mode="thru";const vmph=/did not stop/i.test(a.act)?22:/proceeded/i.test(a.act)?8:5;
+    if(/trapped/i.test(a.pos))mode="trapped";else if(/stalled|stopped on|blocked/i.test(a.pos))mode=/around/i.test(a.act)?"around":"stall";else if(/around/i.test(a.act))mode="around";
+    const hr=a.vis=="Dawn"?6.5:a.vis=="Dusk"?19.25:a.vis=="Dark"?(a.ampm=="AM"?4.5:21.5):(a.ampm=="AM"?9.5:15);
+    return {...a,xid:X.id,hr,veh,mode,vmph,mph:Math.max(3,a.mph||10),train:y<1982?"Southern Ry freight":"NS freight",temp:a.temp||"?",noplay:a.kil>0?"fatal":ped?"pedestrian":""}});
+  HISTX.set(X,out);return out}
+function flyTo(x,z){if(typeof camMode!="undefined"&&camMode)exitCam();setFocus(null);const t0=controls.target.clone(),c0=camera.position.clone(),off=c0.clone().sub(t0);if(off.length()>420)off.setLength(260);if(off.y<60)off.y=90;
+  const t1=new THREE.Vector3(x,0,z),c1=t1.clone().add(off);let k=0;const iv=setInterval(()=>{k=Math.min(1,k+.05);const e=k*k*(3-2*k);controls.target.lerpVectors(t0,t1,e);camera.position.lerpVectors(c0,c1,e);controls.update();if(k>=1)clearInterval(iv)},16)}
+
+// people (deputy directing traffic, firefighters) with a waving arm
+const FIGS=[];
+function figure(x,z,yaw=0,col=0x2e4a2e){const g=new THREE.Group();B(g,.22,.85,.22,0x1d2733,-.13,.43,0);B(g,.22,.85,.22,0x1d2733,.13,.43,0);B(g,.6,.75,.32,col,0,1.25,0);B(g,.62,.18,.34,0xd7ff3a,0,1.45,0);
+  const hd=new THREE.Mesh(sphG,M(0xc68642));hd.scale.setScalar(.2);hd.position.y=1.82;g.add(hd);B(g,.46,.08,.46,0x222222,0,2,0);
+  const arm=new THREE.Group();arm.position.set(.36,1.55,0);g.add(arm);B(arm,.14,.7,.14,col,0,-.32,0);const arm2=new THREE.Group();arm2.position.set(-.36,1.55,0);g.add(arm2);B(arm2,.14,.7,.14,col,0,-.32,0);
+  g.position.set(x,0,z);g.rotation.y=yaw;scene.add(g);const f={g,arm,arm2,t:Math.random()*5};FIGS.push(f);return f}
+function rmFig(f){if(!f)return;scene.remove(f.g);const i=FIGS.indexOf(f);if(i>=0)FIGS.splice(i,1)}
+
+// real stop signs at every OSM stop node
+const STOPSIGNS=new Map();
+for(const id of STOPS){const n=NODES.get(id);if(!n)continue;const gs=[];for(const e of n.adj){if(e.r.k=="service")continue;let dx=n.x-e.to.x,dz=n.z-e.to.z;const l=Math.hypot(dx,dz)||1;dx/=l;dz/=l;const hw=roadW(e.r)/2;
+  const g=new THREE.Group();g.position.set(n.x-dx*1.5-dz*(hw+1),0,n.z-dz*1.5+dx*(hw+1));g.rotation.y=Math.atan2(-dx,-dz)+Math.PI;scene.add(g);CY(g,.05,2.3,0x999999,0,1.15,0);
+  const oct=new THREE.Mesh(new THREE.CylinderGeometry(.42,.42,.04,8),M(0xc62828));oct.rotation.x=Math.PI/2;oct.rotation.y=Math.PI/8;oct.position.set(0,2.25,.05);g.add(oct);
+  const rim=new THREE.Mesh(new THREE.CylinderGeometry(.46,.46,.03,8),M(0xffffff));rim.rotation.x=Math.PI/2;rim.rotation.y=Math.PI/8;rim.position.set(0,2.25,.03);g.add(rim);gs.push(g)}STOPSIGNS.set(id,gs)}
+
+const FLOODS=[];
+function detourNodes(set,tag){for(const c of cars){if(c.player||c.emerg||c.park||c.inc||c.crashed||c.slide||c.stalled||c.dtag===tag)continue;const ids=c.R.ids;let hit=-1;
+  for(let k=c.seg;k<ids.length;k++)if(set.has(ids[k].id)){hit=k;break}if(hit<0)continue;const d=c.R.s[hit]-c.s;if(d<15||d>320)continue;c.dtag=tag;
+  const from=ids[c.seg],end=ids[ids.length-1];if(!from||!end||set.has(end.id)||set.has(from.id))continue;const path=dijkstra(from,end,set);if(!path||path.length<2)continue;
+  const off=c.s-c.R.s[c.seg-1];c.R=mkRoute([ids[c.seg-1]].concat(path));c.s=off;c.seg=1;c.detoured=true}}
+let probT=0;
+function probTick(dt){for(const f of FIGS){f.t+=dt;f.arm.rotation.z=1.25+Math.sin(f.t*3.2)*.85;f.arm2.rotation.z=-.25+Math.sin(f.t*1.3)*.1}
+  probT-=dt;const sec=probT<=0;if(sec)probT=1;
+  for(const F of FLOODS){if(sec&&F.r>4)detourNodes(F.closed,F);F.mesh.material.opacity=.78+Math.sin(simT*1.7)*.05;
+    for(const c of cars){if(c.stalled||c.crashed)continue;const d=Math.hypot(c.x-F.x,c.z-F.z);if(d<F.r+1){c.v=Math.min(c.v,3);if(Math.random()<.3)part(c.x,.3,c.z,0xcfe3ef,.6,.6,rand(-1,1),1.6,rand(-1,1),.25)}}}
+  for(const c of cars)if(c.sink)c.mesh.position.y=-.45}
+
+// a stopped car might take off instead
+async function fleeChase(I,c,dep){if(!cars.includes(c)||!cars.includes(dep))return true;const col=COLNAME(c.mesh.children[0].material.color.getHex());
+  step(I,"Car slows down like it's stopping…");await wait(rand(2,4));if(!cars.includes(c))return false;
+  I.fled=true;c.flags.pullOver=false;c.flags.resume=false;c.flags.weave=false;c.drv=1.7;c.flags.ignoreSig=c.flags.flee=true;c.keep=true;
+  dep.code3=dep.emerg=true;dep.flags.parkBehind=null;dep.flags.chase=c;dep.drv=1.55;I.follow=c;
+  U(I,dep,pick([`He's not stopping! ${col} ${c.type} just took off on ${ROADAT(c.x,c.z)}, I'm in pursuit`,`Dispatch, vehicle failing to stop on ${ROADAT(c.x,c.z)}, I'm in pursuit`]));step(I,"🚨 He took off — PURSUIT");
+  D(I,`All units, ${dep.name} is in pursuit of a ${col} ${c.type}, ${ROADAT(c.x,c.z)}`);
+  let heli=false;if(!HELI&&Math.random()<.6){await wait(6);if(cars.includes(c)){spawnHeli(c);heli=true;radio(I,"Air 1","d2",`Air 1 is up, I've got the ${col} ${c.type}`,"unit");step(I,"Air 1 overhead")}}
+  const end=simT+rand(35,80);while(cars.includes(c)&&simT<end){await wait(13);if(cars.includes(c)&&simT<end)radio(I,heli?"Air 1":dep.name,heli?"d2":"d1",c.v<2?`Suspect's stopped on ${ROADAT(c.x,c.z)}`:`Suspect's doing about ${Math.round(c.v/MPH)} on ${ROADAT(c.x,c.z)}`,"unit")}
+  if(!cars.includes(c)){if(heli)removeHeli();return false}
+  if(Math.random()<.35){c.crashed=true;c.hazard=true;c.v=0;smoke(c.x,c.z,8);debris(c.x,c.z);sparks(c.x,c.z);step(I,"Suspect wrecks out");U(I,dep,"He lost it and wrecked! One in custody")}
+  else{step(I,"Suspect gives up and pulls over");await until(()=>!cars.includes(c)||isBehind(dep,c),45);c.flags.pullOver=true;await until(()=>c.v<.2,30)}
+  c.flags.flee=false;c.flags.ignoreSig=false;dep.flags.chase=null;dep.flags.parkBehind=c;dep.code3=false;if(heli)setTimeout(removeHeli,15000);return true}
+
+const nearSig=(x,z)=>{let g=null,bd=1e9;for(const s of SIGS){const d=Math.hypot(s.x-x,s.z-z);if(d<bd){bd=d;g=s}}return g};
+RULES.dark=["Dark traffic signal","When the power's out and a signal is dark, treat the intersection like an all-way stop. If a deputy is directing traffic, do what they signal."];
+RULES.flood=["Turn around, don't drown","Just a foot of moving water can float a car. Never drive around barricades or into water over the road."];
+RULES.redlight=["Red means stop","OCGA 40-6-21 — a steady red means stop and stay stopped until green. Running reds is a top cause of side-impact (T-bone) crashes."];
+
+Object.assign(INC,{
+ async sigout(x,z){const g=nearSig(x,z);if(!g)return;const where=ROADAT(g.x,g.z);const I=newInc(`Signals out — ${where}`,g.x,g.z);step(I,"Transformer blows…");
+   for(let k=0;k<8;k++)setTimeout(()=>sparks(g.x+rand(-14,14),g.z+rand(-14,14)),k*140);smoke(g.x+10,g.z+10,6);
+   g.out=true;g.preempt=false;uiDirty=true;rule("dark");step(I,"Power out — signals dark, it's an all-way stop now");
+   await wait(6);radio(I,"Caller","civ",`The red lights are out at ${where}, people are just flying through`,"civ");
+   const u=await assign(I);D(I,`${u}, traffic signals out at ${where}, need traffic control. Georgia Power is notified`);step(I,`Deputy ${u} en route for traffic control`);
+   const pw=respond(I,"pickup",g.x,g.z,{name:"Georgia Power",code3:false,lane:4,min:500});
+   const d=await respond(I,"sheriff",g.x,g.z,{name:u});I.follow=d;U(I,d,"On scene, I'll be out in the intersection directing traffic");
+   const f=figure(g.x+1.5,g.z+1.5,0);g.cop=true;step(I,"Deputy directing traffic in the intersection");
+   const p=await soon(pw,200);if(p){radio(I,"Georgia Power","rr","Georgia Power on scene, we've got a blown transformer, swapping it now","unit");step(I,"Georgia Power crew working on the line");const lw=figure(p.x+2,p.z,0,0x2a4f8a);await wait(45);rmFig(lw)}else await wait(30);
+   g.out=false;g.cop=false;g.phase=0;g.t=0;rmFig(f);radio(I,"Georgia Power","rr","Power's restored, signals are back up","unit");step(I,"Signals back on");await wait(5);U(I,d,"Signals are cycling, 10-8");leave(d);bye(p);closeInc(I)},
+ async redlight(x,z){const g=nearSig(x,z);if(!g)return;let n=null,nd=1e9;for(const v of NODES.values()){if(v.adj.filter(e=>e.r.k!="service").length<3)continue;const d=Math.hypot(v.x-g.x,v.z-g.z);if(d<nd){nd=d;n=v}}if(!n||nd>60)return;
+   const I=newInc(`Red-light crash — ${ROADAT(n.x,n.z)}`,n.x,n.z);step(I,"Somebody's not stopping for the red…");
+   const dirs=n.adj.filter(e=>e.r.k!="service").map(e=>{let dx=n.x-e.to.x,dz=n.z-e.to.z;const l=Math.hypot(dx,dz)||1;return{e,dx:dx/l,dz:dz/l}});
+   await until(()=>!g.out&&!g.preempt&&(g.phase==0||g.phase==3)&&g.t<8,90);
+   const G0=dirs.filter(d=>sigState(g,d.dx,d.dz)=="G"),R0=dirs.filter(d=>sigState(g,d.dx,d.dz)=="R");if(!G0.length||!R0.length)return closeInc(I,"No crash this time");
+   const A=pick(G0),Bd=pick(R0),mk=(d,back,fwd)=>walk(d.e.to,n,back).reverse().concat(walk(n,d.e.to,fwd));
+   const vIds=mk(A,160,300),rIds=mk(Bd,240,300),vs=sOfPoint(mkRoute(vIds),n.x,n.z),rs=sOfPoint(mkRoute(rIds),n.x,n.z);
+   const victim=spawnCar(vIds,{s:Math.max(0,vs-60),v:12,type:pick(["sedan","suv","van"])}),runner=spawnCar(rIds,{s:Math.max(0,rs-100),v:20,type:pick(["pickup","sedan","suv"])});
+   victim.keep=runner.keep=true;runner.flags.ignoreSig=runner.flags.flee=true;runner.drv=1.6;I.follow=runner;rule("redlight");
+   await until(()=>!cars.includes(runner)||Math.hypot(runner.x-n.x,runner.z-n.z)<5,30);
+   if(cars.includes(victim)&&Math.hypot(victim.x-n.x,victim.z-n.z)>6){victim.s=Math.max(0,vs-3);pose(victim);place(victim)}
+   for(const c of[runner,victim])if(cars.includes(c)){c.crashed=true;c.hazard=true;c.v=0}sparks(n.x,n.z);smoke(n.x,n.z,9);debris(n.x,n.z);debris(n.x+3,n.z-2);
+   const hurt=Math.random()<.5;step(I,"T-BONE — red-light runner slams into a car");
+   radio(I,"Caller","civ",`A ${runner.type} just ran the red at ${ROADAT(n.x,n.z)} and T-boned somebody${hurt?", they look hurt":""}!`,"civ");
+   const u=await assign(I);D(I,`${u}, signal 4${hurt?" with injuries":""}, ${ROADAT(n.x,n.z)}, red-light runner${hurt?". EMS en route":""}`);
+   const dp=respond(I,"sheriff",n.x,n.z,{name:u}),med=hurt?respond(I,"medic",n.x,n.z,{name:"Medic 5",lane:3.8}):null;
+   const d=await dp;I.follow=d;U(I,d,"10-23. Witnesses say the pickup ran the red. Blocking the intersection");step(I,"Deputy on scene, intersection blocked");
+   const f=figure(n.x+2,n.z+2,0);if(med){const m=await soon(med);if(m){radio(I,"Medic 5","fire","Medic 5 on scene, one patient, transporting","unit");step(I,"EMS transports one");await wait(15);bye(m)}}
+   step(I,"Statements + checking the signal timing");await wait(25);step(I,"Runner cited — red light (OCGA 40-6-21)");U(I,d,"Driver's cited for running the red, need two wreckers");
+   const t1=await respond(I,"tow",n.x,n.z,{name:"Wrecker",lane:2});await wait(10);removeCar(runner);await wait(8);removeCar(victim);t1.towing=true;leave(t1);rmFig(f);step(I,"Intersection cleared");leave(d);closeInc(I)},
+ async stopsign(x,z){let n=null,bd=1e9;for(const id of STOPS){const v=NODES.get(id);if(!v)continue;const d=Math.hypot(v.x-x,v.z-z);if(d<bd){bd=d;n=v}}if(!n)return;
+   const where=ROADAT(n.x,n.z),sg=STOPSIGNS.get(n.id)||[];const I=newInc(`Stop sign down — ${where}`,n.x,n.z);step(I,"Truck cuts the corner way too fast…");
+   const ids=routeThrough(n.x,n.z,140,220),c=spawnCar(ids,{s:Math.max(0,sOfPoint(mkRoute(ids),n.x,n.z)-70),v:14,type:"pickup"});c.flags.flee=true;c.keep=true;I.follow=c;
+   await until(()=>!cars.includes(c)||Math.hypot(c.x-n.x,c.z-n.z)<6,25);
+   for(const s of sg){let k=0;const iv=setInterval(()=>{k=Math.min(1,k+.07);s.rotation.x=-1.52*k*k;if(k>=1)clearInterval(iv)},30)}sparks(n.x,n.z);debris(n.x,n.z);n.signDown=true;uiDirty=true;
+   step(I,"Stop sign flattened — driver kept going");c.flags.flee=false;c.keep=false;
+   await wait(8);radio(I,"Caller","civ",`Somebody ran over the stop sign at ${where}, cars are blowing right through now`,"civ");rule("stopsign");
+   const u=await assign(I);D(I,`${u}, stop sign down at ${where}, traffic hazard. County roads notified`);
+   const d=await respond(I,"sheriff",n.x,n.z,{name:u});I.follow=d;U(I,d,"On scene, sign's flat. I'll hold the intersection till the county gets here");step(I,"Deputy holding the intersection");
+   const f=figure(n.x+2.5,n.z+2.5,0);n.signDown=false;
+   const crew=await soon(respond(I,"pickup",n.x,n.z,{name:"Douglas Co. Roads",code3:false,lane:4,min:500}),180);if(crew)radio(I,"County roads","rr","Douglas County Roads on scene with a new sign","unit");
+   step(I,"County crew putting in a new sign");const cw=crew?figure(crew.x+2,crew.z,0,0x8a5a2a):null;await wait(35);
+   for(const s of sg){let k=0;const iv=setInterval(()=>{k=Math.min(1,k+.05);s.rotation.x=-1.52*(1-k);if(k>=1)clearInterval(iv)},30)}rmFig(f);rmFig(cw);step(I,"New stop sign is up");U(I,d,"New sign's up, 10-8");leave(d);bye(crew);closeInc(I)},
+ async flood(x,z){if(!OPT.rain){OPT.rain=true;applyEnv();uiDirty=true}
+   const a=nearestNode(x,z,n=>n.adj.some(e=>e.r.k!="service"&&e.r.k!="trunk")&&n.adj.length<=3);const where=ROADAT(a.x,a.z);
+   const I=newInc(`Flooded road — ${where}`,a.x,a.z);step(I,"Heavy rain — water rising over the road…");rule("flood");
+   const wm=new THREE.Mesh(new THREE.CircleGeometry(1,48),new THREE.MeshLambertMaterial({color:0x6b5a3e,transparent:true,opacity:.82,depthWrite:false}));wm.rotation.x=-Math.PI/2;wm.position.set(a.x,.2,a.z);wm.scale.setScalar(.01);scene.add(wm);
+   const FL={x:a.x,z:a.z,r:.01,closed:new Set([a.id]),mesh:wm,bar:[]};FLOODS.push(FL);
+   for(let k=0;k<40;k++){FL.r=1+k*.5;wm.scale.setScalar(FL.r);await wait(.5)}
+   const ids=routeThrough(a.x,a.z,160,200),sx=sOfPoint(mkRoute(ids),a.x,a.z),c=spawnCar(ids,{s:Math.max(0,sx-80),v:11,type:pick(["sedan","suv"])});c.keep=true;c.inc=I;c.flags.brakeAt=sx+2;c.flags.flee=true;I.follow=c;
+   await until(()=>!cars.includes(c)||(Math.hypot(c.x-a.x,c.z-a.z)<5&&c.v<.6),45);if(cars.includes(c)){c.stalled=true;c.hazard=true;c.sink=true}
+   step(I,"Car drove into the water and stalled");radio(I,"Driver","civ",`I drove into the water on ${where} and my car died, the water's coming in!`,"civ");
+   const u=await assign(I);D(I,`${u}, Engine 7, vehicle stalled in flood water on ${where}, driver still inside`);step(I,"Deputy + fire rescue en route");
+   const dp=respond(I,"sheriff",a.x,a.z,{name:u,min:350}),en=respond(I,"engine",a.x,a.z,{name:"Engine 7",lane:3.8,min:400});
+   const dep=await dp;I.follow=dep;U(I,dep,"On scene, water's up to the doors. Shutting the road down both ways");step(I,"Road closed — barricades up");
+   for(const e2 of a.adj){let dx=e2.to.x-a.x,dz=e2.to.z-a.z;const l=Math.hypot(dx,dz)||1;dx/=l;dz/=l;const g2=new THREE.Group();g2.position.set(a.x+dx*(FL.r+7),0,a.z+dz*(FL.r+7));g2.rotation.y=Math.atan2(dx,dz)+Math.PI/2;
+     B(g2,6,.35,.15,0xffffff,0,1.05,0);B(g2,6,.35,.16,0xff7a00,0,.62,0);B(g2,.15,1.25,.15,0x888888,-2.6,.62,0);B(g2,.15,1.25,.15,0x888888,2.6,.62,0);scene.add(g2);FL.bar.push(g2)}
+   const e1=await soon(en);if(e1){radio(I,"Engine 7","fire","Engine 7 on scene, we're going in on a rope for the driver","unit");step(I,"Firefighters wading in on a rope");
+     const ff=figure(a.x+FL.r*.5,a.z+1,0,0x4a3a1a),ff2=figure(a.x+FL.r*.8,a.z+2,0,0x4a3a1a);ff.g.position.y=ff2.g.position.y=-.5;await wait(16);rmFig(ff);rmFig(ff2);radio(I,"Engine 7","fire","Driver's out! Cold and wet but okay","unit");step(I,"Driver rescued — okay")}
+   step(I,"Waiting for the water to go down…");await wait(40);
+   for(let k=0;k<40;k++){FL.r=Math.max(.01,FL.r-.5);wm.scale.setScalar(FL.r);await wait(.5)}
+   if(cars.includes(c)){c.sink=false;const t=await respond(I,"tow",c.x,c.z,{name:"Wrecker",code3:false,lane:2});step(I,"Wrecker pulls the car out");await wait(12);removeCar(c);leave(t)}
+   scene.remove(wm);FL.bar.forEach(b2=>scene.remove(b2));FLOODS.splice(FLOODS.indexOf(FL),1);step(I,"Road reopened");leave(dep);bye(e1);closeInc(I)},
+ async laneblock(x,z){const prev=OPT.traffic;OPT.traffic="rush";uiDirty=true;
+   const ids=routeThrough(x,z,220,500),sx=sOfPoint(mkRoute(ids),x,z),c=spawnCar(ids,{s:Math.max(0,sx-60),v:12,type:pick(["sedan","van","pickup","suv"])});c.keep=true;c.flags.brakeAt=sx;
+   const I=newInc(`Broken-down car — ${ROADAT(c.x,c.z)}`,x,z);I.follow=c;step(I,"Rush hour… a car starts sputtering");
+   const st=setInterval(()=>{if(cars.includes(c))part(c.x+c.dx*2,1.2,c.z+c.dz*2,0xeeeeee,.5,2,0,1.2,0,.6)},300);
+   await until(()=>!cars.includes(c)||c.v<.3&&c.s>sx-3,40);c.stalled=true;c.hazard=true;I.x=c.x;I.z=c.z;step(I,"Car died in the travel lane — traffic backing up");
+   radio(I,"Caller","civ",`There's a car broke down right in the lane on ${ROADAT(c.x,c.z)}, it's backed up for a mile`,"civ");
+   const u=await assign(I);D(I,`${u}, disabled vehicle blocking a lane, ${ROADAT(c.x,c.z)}`);const d=await respond(I,"sheriff",c.x,c.z,{name:u});I.follow=d;
+   U(I,d,"On scene, I'm behind it with my lights on");step(I,"Deputy blocking behind it, lights on");clearInterval(st);
+   if(Math.random()<.5){step(I,"Deputy and the driver push it to the shoulder");const f1=figure(c.x-c.dx*3,c.z-c.dz*3,Math.atan2(c.dx,c.dz),0x2e4a2e);await wait(3);const l0=c.lateral,l1=Math.max(l0+2.5,4.2);
+     for(let k=1;k<=30;k++){c.lateral=l0+(l1-l0)*k/30;f1.g.position.x=c.x-c.dx*3;f1.g.position.z=c.z-c.dz*3;await wait(.25)}rmFig(f1);step(I,"Car's on the shoulder, lane open");await wait(20);
+     const t=await respond(I,"tow",c.x,c.z,{name:"Wrecker",code3:false,lane:2});await wait(12);removeCar(c);leave(t)}
+   else{const t=await respond(I,"tow",c.x,c.z,{name:"Wrecker",lane:2});step(I,"Wrecker hooks it up");await wait(14);removeCar(c);t.towing=true;leave(t)}
+   OPT.traffic=prev;step(I,"Traffic moving again");U(I,d,"Lane's clear, 10-8");leave(d);closeInc(I)}
 });
 
 function extraTick(rdt){if(PL)updPlayer(rdt);updHeli(rdt*speed);camOverlay();hud()}

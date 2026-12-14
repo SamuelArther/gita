@@ -11,7 +11,10 @@ Play it at **https://gita.sambonius.net**, or open `index.html` in a browser. Th
 - Trains with working gates, bells and horns, plus real double-track sections where trains meet and pass
 - Robberies happen at real stores and banks (Family Dollar, Dollar General, Regions Bank, gas stations…)
 - Calls: crashes, pursuits (with a helicopter + spike strips), DUIs, robberies, speeders, stalled cars on the tracks, gate runners, derailments, pileups, tanker fires, car fires
-- **Real calls:** replays of actual FRA accident records at crossing 726570V (S Sweetwater Rd), using the real train speed, weather and time of day
+- **Places:** every railroad crossing on the map with its real FRA record (gates, trains/day, every accident). Replay real accidents at any crossing with the real train speed, weather and time of day. Hyde St is passive (crossbuck only), like the real one
+- Road problems: traffic lights knocked out (a deputy directs traffic), red-light T-bone crashes, stop signs run over, flooded roads with water rescues, broken-down cars at rush hour
+- Suspects don't always stop: some take off, and it turns into a pursuit
+- Car physics: body roll, nose dive on hard braking, drifting with tire smoke + skid marks, and a handbrake drift (Space) when you drive
 - Dispatcher mode: you pick which unit goes to each call, and mutual aid from other agencies comes in when everyone's busy
 - 🔥 Chaos mode
 - Drive your own patrol car, with chase, dash, bodycam and helicopter cameras, plus an MDT for running plates
