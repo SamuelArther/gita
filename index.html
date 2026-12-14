@@ -122,7 +122,7 @@ body.chaos #status .big{color:#ff5a36}
 <script src="three.min.js"></script>
 <script src="orbit.js"></script>
 <script>window.MAPID=/[?&#]map=dobbins/.test(location.search+location.hash)?"dobbins":"lithia";
-for(const f of MAPID=="dobbins"?["geo_dob.js","bldg_dob.js","stores_dob.js","fra_dob.js"]:["geo.js","hwy.js","bldg.js","stores.js","fra.js"])document.write('<script src="'+f+'"><\/script>')</script>
+for(const f of MAPID=="dobbins"?["geo_dob.js","bldg_dob.js","stores_dob.js","fra_dob.js"]:["geo.js","hwy.js","bldg.js","stores.js","fra.js","north.js"])document.write('<script src="'+f+'"><\/script>')</script>
 <script src="tts.js"></script>
 <script>
 "use strict";
@@ -943,7 +943,7 @@ function simStep(dt){simT+=dt;
     if(g.preempt){if(g.phase==6&&g.t>14){g.phase=7;g.t=0}if(!pre){g.preempt=false;g.phase=0;g.t=0}}
     else if(g.t>PH[g.phase]){g.t=0;g.phase=(g.phase+1)%6}
     for(const h of g.heads){const s=sigState(g,h.dx,h.dz);h.ls[0].color.setHex(s=="R"?0xff2a2a:0x2a0a0a);h.ls[1].color.setHex(s=="Y"?0xffb000:0x2a1a00);h.ls[2].color.setHex(s=="G"?0x22ee66:0x0a2a10)}}
-  updateCars(dt);chaosTick(dt);probTick(dt);baseTick(dt);
+  updateCars(dt);chaosTick(dt);probTick(dt);baseTick(dt);yardTick(dt);
   // trains schedule
   nextTrain-=dt;if(nextTrain<=0&&OPT.trains!="off"&&!holdTrains){{const L=pickLine(),on=trains.filter(T=>T.L===L);if(on.length<2&&!on.some(T=>Math.abs(T.head-L.tgt)<2600))spawnTrain(undefined,{L})}nextTrain=OPT.trains=="frequent"?rand(60,120):rand(180,420)}
   if((OPT.randomInc||OPT.dispatcher)&&!trains.some(T=>T.replay)){randT-=dt;if(randT<=0){randT=OPT.dispatcher?rand(50,110):OPT.nightShift?rand(60,140):rand(120,260);const k=pick(randPool());const n=pick([...NODES.values()].filter(n=>Math.hypot(n.x,n.z)<300&&mainNode(n)));INC[k](n.x,n.z)}}
@@ -1722,6 +1722,24 @@ if(DOB){
 // map switch button
 {const b=document.createElement("button");b.textContent=DOB?"🗺️ Lithia Springs":"🗺️ Dobbins ARB";b.onclick=()=>{location.href=location.pathname+(DOB?"":"?map=dobbins")};const cb=$("chaosBtn");cb&&cb.parentNode.appendChild(b)}
 
+// NS Whitaker Yard (Austell): parked stack trains on the yard tracks + gantry cranes working the intermodal terminal
+let yardTick=()=>{};
+if(G.yard&&G.yard.whit){const Y=G.yard.whit,inP=(p,poly)=>{let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if((a[1]>p[1])!=(b[1]>p[1])&&p[0]<(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0])c=!c}return c};
+ const CC=[0xb71c1c,0x1565c0,0x2e7d32,0xf9a825,0x6d4c41,0x37474f,0xe65100,0xeeeeee],cars=[];
+ for(const r of G.rails){if(r.n!="Whitaker Yard"||!inP(r.p[Math.floor(r.p.length/2)],Y)||Math.random()<.35)continue;
+  for(let i=1;i<r.p.length;i++){const a=r.p[i-1],b=r.p[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]);for(let d=8;d<L-8;d+=21)cars.push([a[0]+(b[0]-a[0])*d/L,a[1]+(b[1]-a[1])*d/L,Math.atan2(-(b[1]-a[1]),b[0]-a[0])])}}
+ const o=new THREE.Object3D(),well=new THREE.InstancedMesh(boxG,M(0x5d4037),cars.length),box=new THREE.InstancedMesh(boxG,new THREE.MeshLambertMaterial(),cars.length*2);let n=0;
+ cars.forEach((c,i)=>{o.position.set(c[0],1,c[1]);o.rotation.set(0,c[2],0);o.scale.set(19.5,1,2.6);o.updateMatrix();well.setMatrixAt(i,o.matrix);
+  for(let k=0;k<(Math.random()<.7?2:1);k++){o.position.set(c[0],2.5+k*2.6,c[1]);o.scale.set(16.2,2.55,2.5);o.updateMatrix();box.setMatrixAt(n,o.matrix);box.setColorAt(n,new THREE.Color(pick(CC)));n++}});
+ box.count=n;scene.add(well,box);
+ const cx=Y.reduce((s,q)=>s+q[0],0)/Y.length,cz=Y.reduce((s,q)=>s+q[1],0)/Y.length;label("NS Whitaker Yard (Austell)",cx,40,cz,1.4,"#ffd33d");
+ // gantry cranes: find the busiest stretch of yard tracks near the intermodal terminal
+ const tp=cars.length?cars[Math.floor(cars.length*.3)]:[cx,cz,0];const cranes=[];
+ for(let k=0;k<2;k++){const g=new THREE.Group();const yaw=tp[2];g.rotation.y=yaw;scene.add(g);for(const a of [-1,1])for(const b of [-1,1])B(g,1.2,20,1.2,0xd84315,a*7,10,b*24);B(g,16,2,1.6,0xd84315,0,20.5,24);B(g,16,2,1.6,0xd84315,0,20.5,-24);B(g,1.6,2,50,0xd84315,7,21,0);B(g,1.6,2,50,0xd84315,-7,21,0);
+  const tr=new THREE.Group();g.add(tr);B(tr,6,2,4,0x37474f,0,19,0);const hk=new THREE.Group();tr.add(hk);B(hk,.2,1,.2,0x222222,0,-1,0);const cb=B(hk,12.2,2.6,2.5,pick(CC),0,-3,0);
+  cranes.push({g,tr,hk,cb,base:[tp[0]+Math.cos(yaw)*(k?60:-60),tp[1]-Math.sin(yaw)*(k?60:-60)],yaw,t:k*9})}
+ yardTick=dt=>{for(const c of cranes){c.t+=dt;const ph=c.t%24;const u=Math.sin(c.t*.08)*40;c.g.position.set(c.base[0]+Math.cos(c.yaw)*u,0,c.base[1]-Math.sin(c.yaw)*u);
+  c.tr.position.z=ph<12?-18+ph*3:18-(ph-12)*3;c.hk.position.y=-Math.abs(Math.sin(ph/12*Math.PI))*10;c.cb.visible=ph<12}}}
 function extraTick(rdt){if(PL)updPlayer(rdt);updHeli(rdt*speed);camOverlay();hud()}
 
 if(location.hash=="#test2"||location.hash=="#test3"){OPT.rain=location.hash=="#test2";OPT.night=location.search.includes("n");applyEnv();if(location.search.includes("slow"))setInterval(()=>{for(let k=0;k<4;k++){simStep(.05);extraTick(.05)}camHook(.2)||controls.update();renderer.render(scene,camera)},250);else setInterval(()=>{for(let k=0;k<20;k++){simStep(.05);if(PL)updPlayer(.05);updHeli(.05)}},20);
